@@ -68,7 +68,7 @@ def ensure_project(root):
         raise ValueError('Missing project files: ' + ', '.join(missing))
     manifest = (root / 'pubspec.yaml').read_text(encoding='utf-8')
     if 'name: saba_vip_contracting' not in manifest:
-        raise ValueError('Refusing to run outside Saba VIP Contracting')
+        raise ValueError('Refusing to run outside پیمانکاری سورا')
 
 
 def create_plan(root, mission):
