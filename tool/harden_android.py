@@ -49,7 +49,7 @@ def patch_manifest(xml: str) -> str:
     app.set(A("fullBackupContent"), "@xml/backup_rules")
     app.set(A("dataExtractionRules"), "@xml/data_extraction_rules")
     app.set(A("usesCleartextTraffic"), "false")
-    app.set(A("label"), "پیمانکاری صبا VIP")
+    app.set(A("label"), "پیمانکاری سورا")
     if not any(tag.get(A("name")) == "android.permission.USE_BIOMETRIC"
                for tag in root.findall("uses-permission")):
         permission = ET.Element("uses-permission")
