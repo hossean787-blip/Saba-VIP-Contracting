@@ -15,7 +15,7 @@ class AboutPrivacyScreen extends StatelessWidget {
         children: [
           Icon(Icons.verified_user_outlined, color: champagne, size: 36),
           SizedBox(height: 10),
-          Text('پیمانکاری صبا VIP',
+          Text('پیمانکاری سورا',
             style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800)),
           SizedBox(height: 4),
           Text('نسخه ۱.۰.۰ — نامزد انتشار تجاری',

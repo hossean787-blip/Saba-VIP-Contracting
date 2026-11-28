@@ -83,7 +83,7 @@ Future<void> fillExpense(WidgetTester tester, PaymentStore store) async {
   await tester.tap(find.text('حقوق کارکنان').last);
   await tester.pumpAndSettle();
   await tester.enterText(field('نام و نام خانوادگی شخص *'), 'علی محمدی');
-  await tester.enterText(field('طرف حساب (در صورت تفاوت با شخص)'), 'شرکت صبا');
+  await tester.enterText(field('طرف حساب (در صورت تفاوت با شخص)'), 'شرکت سورا');
   await tester.enterText(field('مبلغ (تومان) *'), '100000');
   await tester.pumpAndSettle();
 }
@@ -111,7 +111,7 @@ void main() {
       expect(expense.paidRial, scenario.value);
       expect(expense.detail.categoryCode, 'salary');
       expect(expense.detail.detailTitle, 'علی محمدی');
-      expect(expense.detail.counterpartyName, 'شرکت صبا');
+      expect(expense.detail.counterpartyName, 'شرکت سورا');
       expect(store.paid, isEmpty);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());

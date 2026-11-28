@@ -123,14 +123,14 @@ class _BackupScreenState extends State<BackupScreen> {
       final encrypted = await _codec.encrypt(sqlite, exportPassword.text);
       final temp = await getTemporaryDirectory();
       final name =
-          'SabaVIP_${DateTime.now().toUtc().toIso8601String().replaceAll(':', '-')}.svb';
+          'Sora_${DateTime.now().toUtc().toIso8601String().replaceAll(':', '-')}.svb';
       final output = File(p.join(temp.path, name));
       await output.writeAsBytes(encrypted, flush: true);
       if (!mounted) return;
       await Share.shareXFiles(
           [XFile(output.path, mimeType: 'application/octet-stream')],
           text:
-              'نسخه پشتیبان رمزگذاری‌شده پیمانکاری صبا VIP؛ رمز را به‌صورت جداگانه نگهداری کنید.');
+              'نسخه پشتیبان رمزگذاری‌شده پیمانکاری سورا؛ رمز را به‌صورت جداگانه نگهداری کنید.');
       if (mounted) {
         showFeedback(context,
             'فایل رمزگذاری‌شده آماده اشتراک است؛ مطمئن شوید آن را خارج از برنامه ذخیره کرده‌اید.');
@@ -151,7 +151,7 @@ class _BackupScreenState extends State<BackupScreen> {
     }
     setState(() => busy = true);
     try {
-      const group = XTypeGroup(label: 'پشتیبان رمزگذاری‌شده صبا',
+      const group = XTypeGroup(label: 'پشتیبان رمزگذاری‌شده سورا',
           extensions: ['svb'], mimeTypes: ['application/octet-stream']);
       final selected = await openFile(acceptedTypeGroups: [group]);
       if (selected == null) return;
@@ -182,7 +182,7 @@ class _BackupScreenState extends State<BackupScreen> {
     setState(() => busy = true);
     try {
       const typeGroup = XTypeGroup(
-          label: 'پشتیبان رمزگذاری‌شده صبا',
+          label: 'پشتیبان رمزگذاری‌شده سورا',
           extensions: ['svb'],
           mimeTypes: ['application/octet-stream']);
       final selected = await openFile(acceptedTypeGroups: [typeGroup]);

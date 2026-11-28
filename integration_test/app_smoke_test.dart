@@ -20,7 +20,7 @@ void main() {
     // Brand-new emulator has an empty seed; test the real SQLite write path.
     expect(find.text('مشخصات رسمی شرکت'), findsOneWidget);
     await tester.enterText(find.byType(TextFormField).first,
-        'شرکت آزمون پیمانکاری صبا');
+        'شرکت آزمون پیمانکاری سورا');
     final saveCompany = find.text('ذخیره و ورود به داشبورد');
     await tester.ensureVisible(saveCompany);
     await tester.tap(saveCompany);
