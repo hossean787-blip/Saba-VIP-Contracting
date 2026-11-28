@@ -1,4 +1,4 @@
-name: Android Release (commercial readiness candidate v1.0.0-rc.2)
+name: Sora Contracting — Android Release (v1.0.0-rc.2)
 
 on:
   workflow_dispatch:
@@ -63,7 +63,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p dist
-          APK="dist/Saba-VIP-Contracting-v1.0.0-rc.2-RELEASE.apk"
+          APK="dist/Sora-Contracting-v1.0.0-rc.2-RELEASE.apk"
           cp build/app/outputs/flutter-apk/app-release.apk "$APK"
           test -s "$APK"
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -maxdepth 2 -type f -name apksigner | sort -V | tail -1)"
@@ -94,11 +94,11 @@ jobs:
             echo "CAUTION=backup-restore requires real-device test; do not use for irreplaceable data"
           } > dist/BUILD_INFO.txt
       - name: Confirm compiled Android privacy protections
-        run: python3 tool/check_release_apk.py dist/Saba-VIP-Contracting-v1.0.0-rc.2-RELEASE.apk
+        run: python3 tool/check_release_apk.py dist/Sora-Contracting-v1.0.0-rc.2-RELEASE.apk
       - name: Upload verified signed RELEASE APK
         uses: actions/upload-artifact@v4
         with:
-          name: Saba-VIP-Contracting-v1.0.0-rc.2-PERMANENT-SIGNED-RELEASE
+          name: Sora-Contracting-v1.0.0-rc.2-PERMANENT-SIGNED-RELEASE
           path: dist/
           if-no-files-found: error
           retention-days: 30
