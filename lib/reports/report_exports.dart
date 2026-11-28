@@ -154,7 +154,7 @@ class ReportExports {
             mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
             children: [
               pw.Text(r.companyName, style: body),
-              pw.Text('پیمانکاری صبا VIP', style: headings),
+              pw.Text('پیمانکاری سورا', style: headings),
             ]),
       ),
       footer: (context) => pw.Align(
