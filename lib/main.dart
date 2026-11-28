@@ -42,7 +42,7 @@ class SabaContractingApp extends StatelessWidget {
   final OfflineStore store;
   @override
   Widget build(BuildContext context) => MaterialApp(
-        title: 'پیمانکاری صبا VIP',
+        title: 'پیمانکاری سورا',
         debugShowCheckedModeBanner: false,
         theme: vipTheme(),
         locale: const Locale('fa', 'IR'),
@@ -215,7 +215,7 @@ class _AppShellState extends State<AppShell> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('پیمانکاری صبا',
+        title: const Text('پیمانکاری سورا',
             style: TextStyle(fontWeight: FontWeight.w800)),
         actions: [
           IconButton(
