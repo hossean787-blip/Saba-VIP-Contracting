@@ -1,6 +1,6 @@
-# Agent rules — Saba VIP Contracting
+# Agent rules — Sora Contracting
 
-This repository is ONLY the independent Saba VIP Contracting app. Never import data, assets, code, decisions or secrets from any other project.
+This repository is ONLY the independent Sora Contracting app. Never import data, assets, code, decisions or secrets from any other project.
 
 ## Actual stack
 - Flutter/Dart (pubspec.yaml), Android, Persian RTL and Jalali dates.
