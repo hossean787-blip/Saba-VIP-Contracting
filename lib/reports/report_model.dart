@@ -21,6 +21,8 @@ class ReportRecord {
         'payments' => 'پرداخت',
         'receipts' => 'دریافت',
         'statements' => 'صورت‌وضعیت',
+        'variations' => 'دستورکار/تغییر',
+        'guarantees' => 'ضمانت‌نامه',
         _ => kind,
       };
 }

@@ -12,6 +12,10 @@ import '../widgets/expense_payment_status.dart';
 import 'report_screen.dart';
 import 'statement_deductions_screen.dart';
 import 'boq_screen.dart';
+import 'adjustments_screen.dart';
+import 'subcontractors_screen.dart';
+import 'variations_screen.dart';
+import 'guarantees_screen.dart';
 
 class ContractDetailScreen extends StatefulWidget {
   const ContractDetailScreen(
@@ -440,6 +444,58 @@ class _ContractDetailScreenState extends State<ContractDetailScreen> {
                   },
                   icon: const Icon(Icons.straighten_outlined),
                   label: const Text('متره، ردیف‌های برآورد و صورت‌وضعیت'),
+                ),
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  onPressed: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                          builder: (_) => ContractAdjustmentsScreen(
+                                store: widget.store,
+                                companyId: widget.company['id'] as int,
+                                contractId: widget.contractId,
+                              ))),
+                  icon: const Icon(Icons.tune_outlined),
+                  label: const Text('تعدیل مستند و ارزش جاری قرارداد'),
+                ),
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  onPressed: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                          builder: (_) => SubcontractorsScreen(
+                                store: widget.store,
+                                companyId: widget.company['id'] as int,
+                                contractId: widget.contractId,
+                              ))),
+                  icon: const Icon(Icons.engineering_outlined),
+                  label: const Text('پیمانکاران جزء و مانده تعهد'),
+                ),
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  onPressed: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                          builder: (_) => VariationsScreen(
+                                store: widget.store,
+                                companyId: widget.company['id'] as int,
+                                contractId: widget.contractId,
+                              ))),
+                  icon: const Icon(Icons.assignment_outlined),
+                  label: const Text('دستورکارها و تغییرات قرارداد'),
+                ),
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  onPressed: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                          builder: (_) => GuaranteesScreen(
+                                store: widget.store,
+                                companyId: widget.company['id'] as int,
+                                contractId: widget.contractId,
+                              ))),
+                  icon: const Icon(Icons.shield_outlined),
+                  label: const Text('ضمانت‌نامه‌ها و سررسید'),
                 ),
                 const SizedBox(height: 12),
                 Row(children: [

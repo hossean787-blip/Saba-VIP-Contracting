@@ -12,6 +12,9 @@ import 'expense_migration.dart';
 import 'receivables_migration.dart';
 import 'boq_migration.dart';
 import 'deduction_migration.dart';
+import 'adjustment_migration.dart';
+import 'variation_migration.dart';
+import 'guarantee_migration.dart';
 
 class ContractDraft {
   const ContractDraft({
@@ -41,7 +44,7 @@ class OfflineStore {
   Database db;
   final String databasePath;
   bool _maintenance = false;
-  static const databaseVersion = 6;
+  static const databaseVersion = 8;
 
   static Future<OfflineStore> open() async {
     final folder = await getDatabasesPath();
@@ -86,6 +89,9 @@ class OfflineStore {
         await upgradeReceivablesDatabase(db, oldVersion, newVersion);
         await upgradeBoqDatabase(db, oldVersion, newVersion);
         await upgradeDeductionDatabase(db, oldVersion, newVersion);
+        await upgradeAdjustmentDatabase(db, oldVersion, newVersion);
+        await upgradeVariationDatabase(db, oldVersion, newVersion);
+        await upgradeGuaranteeDatabase(db, oldVersion, newVersion);
       },
       onConfigure: (d) async => d.execute('PRAGMA foreign_keys=ON'),
     );
@@ -179,6 +185,39 @@ class OfflineStore {
         'statement_id', 'kind', 'amount_rial', 'basis_ref'
       })) {
         throw StateError('فیلدهای ریز کسورات ناقص است.');
+      }
+    }
+    if (actual >= 7) {
+      if (!tables.contains('contract_adjustments')) {
+        throw StateError('دفتر تعدیل مستند قرارداد در پایگاه داده موجود نیست.');
+      }
+      final columns = await candidate.rawQuery(
+          'PRAGMA table_info(contract_adjustments)');
+      if (!columns.map((row) => row['name']).toSet().containsAll({
+        'contract_id', 'adjustment_date', 'title', 'basis_ref', 'amount_rial'
+      })) {
+        throw StateError('فیلدهای تعدیل مستند ناقص است.');
+      }
+    }
+    if (actual >= 8) {
+      if (!tables.containsAll({'contract_variations', 'contract_guarantees'})) {
+        throw StateError('دفتر تغییرات یا ضمانت‌نامه‌ها در پایگاه داده موجود نیست.');
+      }
+      final variationColumns =
+          await candidate.rawQuery('PRAGMA table_info(contract_variations)');
+      if (!variationColumns.map((row) => row['name']).toSet().containsAll({
+        'contract_id', 'variation_no', 'variation_date', 'title',
+        'amount_rial', 'time_impact_days', 'status', 'basis_ref'
+      })) {
+        throw StateError('فیلدهای دستورکار تغییرات ناقص است.');
+      }
+      final guaranteeColumns =
+          await candidate.rawQuery('PRAGMA table_info(contract_guarantees)');
+      if (!guaranteeColumns.map((row) => row['name']).toSet().containsAll({
+        'contract_id', 'kind', 'guarantee_no', 'issuer', 'amount_rial',
+        'issue_date', 'expiry_date', 'status'
+      })) {
+        throw StateError('فیلدهای ضمانت‌نامه ناقص است.');
       }
     }
   }
@@ -962,6 +1001,42 @@ class OfflineStore {
           note:
               'ارزش افزوده: $vat ریال | کسورات: $deductions ریال | خالص: ${gross + vat - deductions} ریال'
               '${description.isEmpty ? '' : ' | $description'}',
+        ));
+      }
+      final variations = await txn
+          .query('contract_variations', where: 'contract_id=?', whereArgs: [contractId]);
+      for (final row in variations) {
+        final days = (row['time_impact_days'] as int?) ?? 0;
+        final description = (row['description'] ?? '').toString().trim();
+        final basis = (row['basis_ref'] ?? '').toString().trim();
+        rows.add(ReportRecord(
+          kind: 'variations',
+          dateIso: row['variation_date'].toString(),
+          title: 'دستورکار ${row['variation_no']} — ${row['title']}',
+          amountRial: row['amount_rial'] as int,
+          status: (row['status'] ?? '').toString(),
+          note: [
+            'اثر زمانی: $days روز',
+            'مرجع: $basis',
+            if (description.isNotEmpty) description,
+          ].join(' | '),
+        ));
+      }
+      final guarantees = await txn
+          .query('contract_guarantees', where: 'contract_id=?', whereArgs: [contractId]);
+      for (final row in guarantees) {
+        rows.add(ReportRecord(
+          kind: 'guarantees',
+          dateIso: row['expiry_date'].toString(),
+          title: 'ضمانت‌نامه ${row['guarantee_no']} — ${row['kind']}',
+          amountRial: row['amount_rial'] as int,
+          status: (row['status'] ?? '').toString(),
+          note: [
+            'صادرکننده: ${row['issuer']}',
+            'صدور: ${row['issue_date']}',
+            'سررسید: ${row['expiry_date']}',
+            'مرجع: ${row['basis_ref']}',
+          ].join(' | '),
         ));
       }
       rows.sort((a, b) => b.dateIso.compareTo(a.dateIso));

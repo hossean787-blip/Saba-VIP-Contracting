@@ -1,49 +1,69 @@
 {
   "project": "Saba VIP Contracting (standalone)",
-  "release_candidate": "1.0.0-rc.1",
-  "verified_at": "2026-11-11",
-  "repository": "hossean787-blip/Saba-VIP-Contracting",
-  "quality_workflow_run": 43000299222,
-  "android_emulator_workflow_run": 43000299244,
+  "release": "1.1.0",
+  "build": 15,
+  "verified_at": "2026-11-29",
+  "verified_in": "local Linux cloud workspace",
+  "toolchain": {
+    "flutter": "3.50.1 stable",
+    "python": "3.x"
+  },
   "verified": {
     "flutter_analyze": {
-      "passed": true
+      "passed": true,
+      "command": "flutter analyze"
     },
     "flutter_test": {
-      "passed": true
+      "passed": 98,
+      "failed": 0,
+      "command": "flutter test"
     },
     "python_sqlite_tests": {
-      "passed": 118,
-      "failed": 0
+      "passed": 138,
+      "failed": 0,
+      "command": "python3 -m unittest discover -s tests_python -p 'test_*.py'"
     },
     "deterministic_specialist_gates": {
       "passed": 9,
-      "failed": 0
+      "failed": 0,
+      "report": "dist/SPECIALIST_QA.json"
     },
-    "android_emulator": {
-      "api": 35,
-      "installed_debug_apk": true,
-      "first_run_company_save_and_navigation": true
-    },
-    "security_regressions": [
-      "Android data-extraction rules source tests",
-      "bounded encrypted backup expansion",
-      "device lock lifecycle policy",
-      "ListTile Material ancestor"
-    ],
-    "device_real": {
-      "tested": false
-    },
-    "release_signed_apk_candidate": {
-      "tested": false
+    "database_migration": {
+      "from": 7,
+      "to": 8,
+      "additive": true,
+      "preserves_existing_rows": true,
+      "tested": true
     }
   },
+  "new_in_1_1_0": [
+    "Variation orders with amount/time impact, approval lifecycle and SQLite lock after approval",
+    "Guarantee ledger with issuer, issue/expiry dates, release/claim lifecycle and 30-day expiry reminders",
+    "Variations and guarantees included in contract report records, PDF and XLSX exports",
+    "SQLite v7 to v8 additive migration and restore-time schema validation",
+    "Dart model and SQLite regression tests for both documents"
+  ],
+  "new_in_1_0_0": [
+    "Documented, immutable contract adjustment ledger with derived adjusted value",
+    "Subcontractor exposure screen derived from subcontract expenses and allocated payments",
+    "SQLite v6 to v7 additive migration and restore-time schema validation"
+  ],
+  "previous_ci_evidence": {
+    "quality_workflow_run": 43000299222,
+    "android_emulator_workflow_run": 43000299244,
+    "note": "Recorded for release candidate RC1; not re-run in this environment."
+  },
+  "not_tested_here": [
+    "real-device install and upgrade from an earlier release",
+    "release APK signing and signature/package inspection",
+    "encrypted backup restore on a physical device",
+    "file attachments, multi-device sync and multi-user approval workflow (not implemented)"
+  ],
   "blocking_release_requirements": [
-    "real-device upgrade test from v0.9.1",
+    "real-device upgrade and acceptance test",
     "verified backup and restore on target devices",
-    "internal SQLite at-rest encryption assessment",
-    "publisher identity and legal privacy policy",
-    "support commitments",
-    "domain-specific advanced deductions and adjustment requirements"
+    "release signing with the permanent certificate",
+    "publisher identity, legal privacy policy and support commitments",
+    "internal SQLite at-rest encryption assessment"
   ]
 }

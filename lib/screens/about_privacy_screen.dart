@@ -18,7 +18,7 @@ class AboutPrivacyScreen extends StatelessWidget {
           Text('پیمانکاری صبا VIP',
             style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800)),
           SizedBox(height: 4),
-          Text('نسخه ۱.۰.۰ — نامزد انتشار تجاری',
+          Text('نسخه ۱.۱.۰ — نامزد انتشار تجاری',
             style: TextStyle(color: champagne)),
           SizedBox(height: 12),
           Text('این برنامه برای ثبت قراردادها، متره، اسناد مالی و گزارش‌های '

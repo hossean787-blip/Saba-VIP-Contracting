@@ -19,6 +19,8 @@ const reportKinds = <String, String>{
   'receipts': 'دریافت‌ها',
   'statements': 'صورت‌وضعیت‌ها',
   'activities': 'عملیات',
+  'variations': 'دستورکارها و تغییرات',
+  'guarantees': 'ضمانت‌نامه‌ها',
 };
 
 class ProjectReportScreen extends StatefulWidget {
