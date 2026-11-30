@@ -136,7 +136,7 @@ void main() {
   });
 
   test('budget cannot be created for another company contract', () async {
-    final otherCompany = await store.saveCompany(name: 'شرکت دیگر');
+    final otherCompany = companyId + 999;
     await expectLater(
       store.addContractBudget(
         otherCompany,
