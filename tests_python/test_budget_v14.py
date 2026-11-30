@@ -106,6 +106,7 @@ class BudgetV14Tests(unittest.TestCase):
 
     def test_draft_scope_and_status_transition_fields_are_guarded(self):
         budget_id = self.create_budget()
+        self.db.commit()
         with self.assertRaises(sqlite3.IntegrityError):
             self.db.execute(
                 "UPDATE contract_budgets SET company_id=2 WHERE id=?",
@@ -120,6 +121,7 @@ class BudgetV14Tests(unittest.TestCase):
 
     def test_invalid_state_transition_and_history_mutation_are_rejected(self):
         budget_id = self.create_budget()
+        self.db.commit()
         with self.assertRaises(sqlite3.IntegrityError):
             self.db.execute(
                 "UPDATE contract_budgets SET status='CLOSED' WHERE id=?",
