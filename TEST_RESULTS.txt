@@ -1,4 +1,4 @@
-Saba VIP Contracting — test evidence for 2.0.0 (build 16)
+Soora Contracting (پیمانکاری سورا) — test evidence for 2.1.0 (build 17)
 
 Environment: Linux cloud workspace, Flutter 3.50.1 stable, Python 3.
 Date: 2026-11-30
@@ -7,19 +7,23 @@ flutter analyze
   No issues found.
 
 flutter test
-  109 tests passed, 0 failed.
+  117 tests passed, 0 failed.
 
 python3 -m unittest discover -s tests_python -p 'test_*.py'
-  151 tests passed, 0 failed.
+  158 tests passed, 0 failed.
 
 python3 tool/specialist_checks.py --output dist/SPECIALIST_QA.json
   Passed 9/9 offline specialist QA gates.
 
 New in this run:
-- Dart accounting model and attachment validation tests (10 tests).
-- SQLite v9 attachment scope, size, immutability, deletion and snapshot-copy tests.
-- SQLite v10 journal balance, immutability, source uniqueness, company scope and rebuild tests.
+- Dart inventory quantity/purchase validation tests and SQLite warehouse integration tests.
+- Standalone payment posting to the supplier advance account (not negative payable).
+- Cash/check/bank payment method captured and reflected in ledger settlement accounts.
+- SQLite v11 payment-method guards.
+- SQLite v12 insufficient stock, cross-company stock, immutable movements, purchase-order
+  transition/lock and received-expense requirements.
+- Existing accounting, attachment, backup encryption and prior-module tests still pass.
 
 Not executed here:
 - Android SDK/APK build, release signing and real-device install/upgrade.
-- Physical-device attachment picker/share and encrypted backup restore.
+- Physical-device inventory screens, attachment picker/share and encrypted backup restore.

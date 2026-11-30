@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:persian_datetime_picker/persian_datetime_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'core/brand.dart';
 import 'core/theme.dart';
 import 'data/offline_store.dart';
 import 'data/active_contract.dart';
@@ -16,6 +17,7 @@ import 'security/device_auth_gate.dart';
 import 'screens/about_privacy_screen.dart';
 import 'screens/accounting_screen.dart';
 import 'screens/finance_screen.dart';
+import 'screens/inventory_screen.dart';
 import 'finance/finance_kind.dart';
 import 'widgets/ui.dart';
 
@@ -43,7 +45,7 @@ class SabaContractingApp extends StatelessWidget {
   final OfflineStore store;
   @override
   Widget build(BuildContext context) => MaterialApp(
-        title: 'پیمانکاری صبا VIP',
+        title: productNameFa,
         debugShowCheckedModeBanner: false,
         theme: vipTheme(),
         locale: const Locale('fa', 'IR'),
@@ -216,9 +218,28 @@ class _AppShellState extends State<AppShell> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('پیمانکاری صبا',
+        title: const Text(productNameFa,
             style: TextStyle(fontWeight: FontWeight.w800)),
         actions: [
+          IconButton(
+              tooltip: 'انبار، موجودی و خرید',
+              icon: const Icon(Icons.inventory_2_outlined),
+              onPressed: () {
+                final contract = selectedContractId;
+                if (contract == null) {
+                  showFeedback(context,
+                      'برای انبار و خرید، ابتدا قرارداد فعال را انتخاب کنید.',
+                      error: true);
+                  return;
+                }
+                Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                        builder: (_) => InventoryScreen(
+                            store: widget.store,
+                            company: c,
+                            contractId: contract)));
+              }),
           IconButton(
               tooltip: 'حسابداری، دفتر کل و تراز',
               icon: const Icon(Icons.account_balance_outlined),
@@ -228,11 +249,10 @@ class _AppShellState extends State<AppShell> {
                       builder: (_) =>
                           AccountingScreen(store: widget.store, company: c)))),
           IconButton(
-              tooltip: 'درباره برنامه و حریم خصوصی',
-              icon: const Icon(Icons.info_outline_rounded),
-              onPressed: () => Navigator.push(
-                context, MaterialPageRoute(
-                  builder: (_) => const AboutPrivacyScreen())),
+            tooltip: 'درباره برنامه و حریم خصوصی',
+            icon: const Icon(Icons.info_outline_rounded),
+            onPressed: () => Navigator.push(context,
+                MaterialPageRoute(builder: (_) => const AboutPrivacyScreen())),
           ),
           IconButton(
               tooltip: 'پشتیبان‌گیری و بازیابی',

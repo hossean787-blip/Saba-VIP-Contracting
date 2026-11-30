@@ -45,9 +45,9 @@ void main() {
     await temp.delete(recursive: true);
   });
 
-  test('seed upgrades to v10 and automatic ledger is balanced', () async {
+  test('seed upgrades to v12 and automatic ledger is balanced', () async {
     final version = await store.db.rawQuery('PRAGMA user_version');
-    expect(version.first['user_version'], 10);
+    expect(version.first['user_version'], 12);
 
     final expenseId = await store.addExpenseWithPayment(
       contractId,

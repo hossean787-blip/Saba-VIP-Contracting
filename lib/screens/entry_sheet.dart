@@ -3,6 +3,7 @@ import '../core/format.dart';
 import '../finance/expense_catalog.dart';
 import '../finance/expense_payment.dart';
 import '../finance/receipt_catalog.dart';
+import '../finance/payment_method.dart';
 import '../core/theme.dart';
 import '../data/offline_store.dart';
 import '../data/statement_deduction_store.dart';
@@ -57,7 +58,8 @@ class _EntrySheetState extends State<EntrySheet> {
     final value = normalizeDigits(raw).replaceAll(RegExp(r'[,٬،\s]'), '');
     if (!RegExp(r'^\d+$').hasMatch(value)) return null;
     final integer = int.tryParse(value);
-    if (integer == null || integer < 0 ||
+    if (integer == null ||
+        integer < 0 ||
         (!allowZero && integer == 0) ||
         integer > 9223372036854775807) return null;
     return integer;
@@ -65,8 +67,8 @@ class _EntrySheetState extends State<EntrySheet> {
 
   Future<void> _loadStatementDeductionLock(int statementId) async {
     try {
-      final exists = await widget.store.hasStatementDeductionDetails(
-          widget.contractId, statementId);
+      final exists = await widget.store
+          .hasStatementDeductionDetails(widget.contractId, statementId);
       if (mounted) setState(() => hasDetailedDeductions = exists);
     } catch (_) {
       // Only a presentation hint: the v6 SQLite guard is authoritative.
@@ -85,7 +87,9 @@ class _EntrySheetState extends State<EntrySheet> {
     date = isoDay(DateTime.now());
     final previous = widget.previous;
     if (previous == null) return;
-    note.text = (previous['memo'] ?? previous['description'] ?? previous['note'] ?? '').toString();
+    note.text =
+        (previous['memo'] ?? previous['description'] ?? previous['note'] ?? '')
+            .toString();
     switch (widget.kind) {
       case 'activities':
         title.text = (previous['title'] ?? '').toString();
@@ -93,10 +97,14 @@ class _EntrySheetState extends State<EntrySheet> {
         date = (previous['planned_date'] ?? date).toString();
         break;
       case 'expenses':
-        selectedExpense = expenseCategoryByCode((previous['category_code'] ?? '').toString());
+        selectedExpense =
+            expenseCategoryByCode((previous['category_code'] ?? '').toString());
         if (selectedExpense == null) {
           for (final item in expenseCategories) {
-            if (item.name == previous['category']) { selectedExpense = item; break; }
+            if (item.name == previous['category']) {
+              selectedExpense = item;
+              break;
+            }
           }
         }
         detail.text = (previous['detail_title'] ?? '').toString();
@@ -107,12 +115,14 @@ class _EntrySheetState extends State<EntrySheet> {
         date = (previous['expense_date'] ?? date).toString();
         break;
       case 'receipts':
-        selectedReceipt = receiptCategoryByCode((previous['category_code'] ?? '').toString());
+        selectedReceipt =
+            receiptCategoryByCode((previous['category_code'] ?? '').toString());
         detail.text = (previous['detail_title'] ?? '').toString();
         counterparty.text = (previous['counterparty_name'] ?? '').toString();
         reference.text = (previous['reference_no'] ?? '').toString();
         paymentMethod = (previous['payment_method'] ?? 'TRANSFER').toString();
-        if (!ReceiptDetail.methods.containsKey(paymentMethod)) paymentMethod = 'TRANSFER';
+        if (!ReceiptDetail.methods.containsKey(paymentMethod))
+          paymentMethod = 'TRANSFER';
         amountInRial = (previous['amount_rial'] as int) % 10 != 0;
         amount.text = _oldMoney(previous['amount_rial'], rial: amountInRial);
         date = (previous['receipt_date'] ?? date).toString();
@@ -122,10 +132,12 @@ class _EntrySheetState extends State<EntrySheet> {
         statementStatus = (previous['status'] ?? 'DRAFT').toString();
         amountInRial = (previous['gross_rial'] as int) % 10 != 0;
         vatInRial = ((previous['vat_rial'] as int?) ?? 0) % 10 != 0;
-        deductionsInRial = ((previous['deductions_rial'] as int?) ?? 0) % 10 != 0;
+        deductionsInRial =
+            ((previous['deductions_rial'] as int?) ?? 0) % 10 != 0;
         amount.text = _oldMoney(previous['gross_rial'], rial: amountInRial);
         vat.text = _oldMoney(previous['vat_rial'], rial: vatInRial);
-        deductions.text = _oldMoney(previous['deductions_rial'], rial: deductionsInRial);
+        deductions.text =
+            _oldMoney(previous['deductions_rial'], rial: deductionsInRial);
         date = (previous['statement_date'] ?? date).toString();
         _loadStatementDeductionLock(previous['id'] as int);
         break;
@@ -153,8 +165,7 @@ class _EntrySheetState extends State<EntrySheet> {
   String get caption => switch (widget.kind) {
         'activities' =>
           widget.previous == null ? 'ثبت عملیات' : 'ویرایش عملیات',
-        'expenses' =>
-          widget.previous == null ? 'ثبت هزینه' : 'ویرایش هزینه',
+        'expenses' => widget.previous == null ? 'ثبت هزینه' : 'ویرایش هزینه',
         'receipts' =>
           widget.previous == null ? 'ثبت دریافت وجه' : 'ویرایش دریافت وجه',
         'statements' =>
@@ -207,12 +218,18 @@ class _EntrySheetState extends State<EntrySheet> {
               counterpartyName: counterparty.text);
           if (widget.previous == null) {
             await widget.store.addExpenseWithPayment(widget.contractId,
-                amountRial: rial, date: date, memo: note.text,
-                paidRial: paid, expenseDetail: expenseDetail);
+                amountRial: rial,
+                date: date,
+                memo: note.text,
+                paidRial: paid,
+                paymentMethod: paymentMethod,
+                expenseDetail: expenseDetail);
           } else {
-            await widget.store.updateExpense(widget.contractId,
-                widget.previous!['id'] as int,
-                amountRial: rial, date: date, memo: note.text,
+            await widget.store.updateExpense(
+                widget.contractId, widget.previous!['id'] as int,
+                amountRial: rial,
+                date: date,
+                memo: note.text,
                 expenseDetail: expenseDetail);
           }
           break;
@@ -224,32 +241,45 @@ class _EntrySheetState extends State<EntrySheet> {
               paymentMethod: paymentMethod,
               referenceNo: reference.text);
           if (widget.previous == null) {
-            await widget.store.addMoney(widget.contractId, kind: widget.kind,
-                amountRial: rial!, date: date, memo: note.text,
+            await widget.store.addMoney(widget.contractId,
+                kind: widget.kind,
+                amountRial: rial!,
+                date: date,
+                memo: note.text,
                 receiptDetail: receiptDetail);
           } else {
-            await widget.store.updateReceipt(widget.contractId,
-                widget.previous!['id'] as int,
-                amountRial: rial!, date: date, memo: note.text,
+            await widget.store.updateReceipt(
+                widget.contractId, widget.previous!['id'] as int,
+                amountRial: rial!,
+                date: date,
+                memo: note.text,
                 receiptDetail: receiptDetail);
           }
           break;
         case 'statements':
-          final vatRial = _parseMoney(vat.text, allowZero: true,
-              rial: vatInRial)!;
-          final deductionRial = _parseMoney(deductions.text, allowZero: true,
-              rial: deductionsInRial)!;
+          final vatRial =
+              _parseMoney(vat.text, allowZero: true, rial: vatInRial)!;
+          final deductionRial = _parseMoney(deductions.text,
+              allowZero: true, rial: deductionsInRial)!;
           if (widget.previous == null) {
             await widget.store.addStatement(widget.contractId,
-                number: title.text, date: date, grossRial: rial!,
-                vatRial: vatRial, deductionsRial: deductionRial,
-                status: statementStatus, description: note.text);
+                number: title.text,
+                date: date,
+                grossRial: rial!,
+                vatRial: vatRial,
+                deductionsRial: deductionRial,
+                status: statementStatus,
+                description: note.text);
           } else {
-            await widget.store.updateStatement(widget.contractId,
-                widget.previous!['id'] as int,
-                number: title.text, date: date, grossRial: rial!,
-                vatRial: vatRial, deductionsRial: deductionRial,
-                status: statementStatus, description: note.text);
+            await widget.store.updateStatement(
+                widget.contractId, widget.previous!['id'] as int,
+                number: title.text,
+                date: date,
+                grossRial: rial!,
+                vatRial: vatRial,
+                deductionsRial: deductionRial,
+                status: statementStatus,
+                description: note.text);
           }
           break;
       }
@@ -516,9 +546,11 @@ class _EntrySheetState extends State<EntrySheet> {
                             decoration: InputDecoration(
                                 labelText: widget.kind == 'statements'
                                     ? 'مبلغ ناخالص صورت‌وضعیت (' +
-                                        (amountInRial ? 'ریال' : 'تومان') + ') *'
+                                        (amountInRial ? 'ریال' : 'تومان') +
+                                        ') *'
                                     : 'مبلغ (' +
-                                        (amountInRial ? 'ریال' : 'تومان') + ') *'),
+                                        (amountInRial ? 'ریال' : 'تومان') +
+                                        ') *'),
                             validator: (text) {
                               final value = _parseMoney(text ?? '',
                                   allowZero: widget.kind == 'statements',
@@ -533,7 +565,8 @@ class _EntrySheetState extends State<EntrySheet> {
                             }),
                         const SizedBox(height: 12),
                       ],
-                      if (widget.kind == 'expenses' && widget.previous == null) ...[
+                      if (widget.kind == 'expenses' &&
+                          widget.previous == null) ...[
                         const Text('۳. وضعیت پرداخت هزینه',
                             style: TextStyle(
                                 color: champagne, fontWeight: FontWeight.w700)),
@@ -547,6 +580,25 @@ class _EntrySheetState extends State<EntrySheet> {
                             onChanged: (checked) => setState(() =>
                                 registerExpensePayment = checked ?? false)),
                         if (registerExpensePayment) ...[
+                          const SizedBox(height: 10),
+                          DropdownButtonFormField<String>(
+                            initialValue: paymentMethod,
+                            isExpanded: true,
+                            decoration: const InputDecoration(
+                                labelText: 'روش پرداخت *',
+                                prefixIcon:
+                                    Icon(Icons.account_balance_outlined)),
+                            items: [
+                              for (final method in paymentMethods.entries)
+                                DropdownMenuItem(
+                                    value: method.key,
+                                    child: Text(method.value)),
+                            ],
+                            onChanged: (value) => setState(() {
+                              paymentMethod = value ?? 'TRANSFER';
+                            }),
+                          ),
+                          const SizedBox(height: 10),
                           Wrap(spacing: 8, runSpacing: 8, children: [
                             ChoiceChip(
                                 label: const Text('پرداخت کامل'),
@@ -597,7 +649,8 @@ class _EntrySheetState extends State<EntrySheet> {
                         ],
                         const SizedBox(height: 12),
                       ],
-                      if (widget.kind == 'expenses' && widget.previous != null) ...[
+                      if (widget.kind == 'expenses' &&
+                          widget.previous != null) ...[
                         VipCard(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -608,7 +661,8 @@ class _EntrySheetState extends State<EntrySheet> {
                               ),
                               const SizedBox(height: 8),
                               ExpensePaymentStatus(
-                                expenseRial: widget.previous!['amount_rial'] as int,
+                                expenseRial:
+                                    widget.previous!['amount_rial'] as int,
                                 paidRial: existingPaidRial,
                               ),
                             ],
@@ -617,18 +671,21 @@ class _EntrySheetState extends State<EntrySheet> {
                         const SizedBox(height: 12),
                       ],
                       if (widget.kind == 'statements') ...[
-                        const Text('این فرم مبالغ همین دوره را ثبت می‌کند، نه جمع تجمعی از آغاز پیمان. برای محاسبه تجمعی از مرکز تخصصی پیمان استفاده کنید.',
-                          style: TextStyle(color: muted, fontSize: 12)),
+                        const Text(
+                            'این فرم مبالغ همین دوره را ثبت می‌کند، نه جمع تجمعی از آغاز پیمان. برای محاسبه تجمعی از مرکز تخصصی پیمان استفاده کنید.',
+                            style: TextStyle(color: muted, fontSize: 12)),
                         const SizedBox(height: 10),
                         TextFormField(
                           controller: vat,
                           keyboardType: TextInputType.number,
                           decoration: InputDecoration(
                               labelText: 'مالیات و ارزش افزوده (' +
-                                    (vatInRial ? 'ریال' : 'تومان') + ')',
+                                  (vatInRial ? 'ریال' : 'تومان') +
+                                  ')',
                               prefixIcon: Icon(Icons.add_circle_outline)),
                           validator: (text) => _parseMoney(text ?? '',
-                                allowZero: true, rial: vatInRial) == null
+                                      allowZero: true, rial: vatInRial) ==
+                                  null
                               ? 'مبلغ ارزش افزوده معتبر نیست'
                               : null,
                         ),
@@ -639,7 +696,8 @@ class _EntrySheetState extends State<EntrySheet> {
                           keyboardType: TextInputType.number,
                           decoration: InputDecoration(
                               labelText: 'جمع کسورات (' +
-                                    (deductionsInRial ? 'ریال' : 'تومان') + ')',
+                                  (deductionsInRial ? 'ریال' : 'تومان') +
+                                  ')',
                               prefixIcon: Icon(Icons.remove_circle_outline),
                               helperText: hasDetailedDeductions
                                   ? 'برای تغییر مبلغ، از «ریز کسورات» همین صورت‌وضعیت استفاده کنید.'
@@ -704,8 +762,11 @@ class _EntrySheetState extends State<EntrySheet> {
                       FilledButton.icon(
                           onPressed: saving ? null : _save,
                           icon: const Icon(Icons.check),
-                          label: Text(saving ? 'در حال ذخیره...' :
-                              widget.previous == null ? 'ذخیره' : 'ثبت ویرایش')),
+                          label: Text(saving
+                              ? 'در حال ذخیره...'
+                              : widget.previous == null
+                                  ? 'ذخیره'
+                                  : 'ثبت ویرایش')),
                       const SizedBox(height: 10),
                     ]))),
       ));

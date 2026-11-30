@@ -27,6 +27,10 @@ const _chart = <_SeedAccount>[
       '1103', 'چک‌های دریافتی', AccountLevel.ledger, AccountType.asset, '1100'),
   _SeedAccount('110301', 'چک‌های در جریان وصول', AccountLevel.detail,
       AccountType.asset, '1103'),
+  _SeedAccount('1150', 'پیش‌پرداخت و علی‌الحساب تأمین‌کنندگان',
+      AccountLevel.collective, AccountType.asset, '1000'),
+  _SeedAccount('115001', 'پیش‌پرداخت به تأمین‌کنندگان', AccountLevel.detail,
+      AccountType.asset, '1150'),
   _SeedAccount('1200', 'حساب‌های دریافتنی', AccountLevel.collective,
       AccountType.asset, '1000'),
   _SeedAccount('1201', 'مطالبات از کارفرما', AccountLevel.ledger,
@@ -298,23 +302,37 @@ extension AccountingStore on OfflineStore {
         );
       }
 
+      // A payment settles an expense payable only up to its allocated amount.
+      // The unallocated remainder is a real advance to the supplier, not a
+      // negative payable; mixing the two would misstate both accounts.
       final payments = await txn.rawQuery('''
         SELECT p.id, p.contract_id, p.payment_date, p.amount_rial,
-          p.payment_method
+          p.payment_method,
+          COALESCE((SELECT SUM(a.amount_rial)
+            FROM expense_payment_allocations a
+            WHERE a.payment_id=p.id),0) AS allocated_rial
         FROM payments p JOIN contracts c ON c.id=p.contract_id
         WHERE c.company_id=? ORDER BY p.id
       ''', [companyId]);
       for (final row in payments) {
         final amount = row['amount_rial'] as int;
         if (amount <= 0) continue;
+        final rawAllocated = row['allocated_rial'] as int;
+        final allocated = rawAllocated > amount ? amount : rawAllocated;
+        final advance = amount - allocated;
         await post(
           contractId: row['contract_id'] as int,
           date: row['payment_date'].toString(),
-          description: 'پرداخت به تأمین‌کننده یا پیمانکار جزء',
+          description: advance == 0
+              ? 'تسویه بدهی تأمین‌کننده یا پیمانکار جزء'
+              : allocated == 0
+                  ? 'پیش‌پرداخت مستقل به تأمین‌کننده'
+                  : 'پرداخت تأمین‌کننده با بخشی پیش‌پرداخت',
           sourceType: 'PAYMENT',
           sourceId: row['id'] as int,
           lines: [
-            (code: '210101', debit: amount, credit: 0),
+            if (allocated > 0) (code: '210101', debit: allocated, credit: 0),
+            if (advance > 0) (code: '115001', debit: advance, credit: 0),
             (
               code: settlementAccount(row['payment_method']?.toString()),
               debit: 0,

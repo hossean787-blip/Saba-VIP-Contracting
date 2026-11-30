@@ -18,6 +18,9 @@ import 'variation_migration.dart';
 import 'guarantee_migration.dart';
 import 'attachment_migration.dart';
 import 'accounting_migration.dart';
+import 'payment_migration.dart';
+import 'inventory_migration.dart';
+import '../finance/payment_method.dart';
 
 class ContractDraft {
   const ContractDraft({
@@ -47,7 +50,7 @@ class OfflineStore {
   Database db;
   final String databasePath;
   bool _maintenance = false;
-  static const databaseVersion = 10;
+  static const databaseVersion = 12;
 
   /// Test-only entry point that opens an existing SQLite file with the same
   /// validated migrations as production, without Android path_provider.
@@ -105,6 +108,8 @@ class OfflineStore {
         await upgradeGuaranteeDatabase(db, oldVersion, newVersion);
         await upgradeAttachmentDatabase(db, oldVersion, newVersion);
         await upgradeAccountingDatabase(db, oldVersion, newVersion);
+        await upgradePaymentDatabase(db, oldVersion, newVersion);
+        await upgradeInventoryDatabase(db, oldVersion, newVersion);
       },
       onConfigure: (d) async => d.execute('PRAGMA foreign_keys=ON'),
     );
@@ -171,16 +176,19 @@ class OfflineStore {
       }
     }
     if (actual >= 5) {
-      if (!tables.containsAll({
-        'boq_items', 'boq_measurements', 'boq_statement_lines'
-      })) {
+      if (!tables.containsAll(
+          {'boq_items', 'boq_measurements', 'boq_statement_lines'})) {
         throw StateError('ساختار متره و صورت‌وضعیت ناقص است.');
       }
-      final itemColumns = await candidate.rawQuery(
-        'PRAGMA table_info(boq_items)');
+      final itemColumns =
+          await candidate.rawQuery('PRAGMA table_info(boq_items)');
       if (!itemColumns.map((row) => row['name']).toSet().containsAll({
-        'contract_id', 'item_code','unit','planned_quantity_milli',
-        'unit_price_rial','coefficient_bp'
+        'contract_id',
+        'item_code',
+        'unit',
+        'planned_quantity_milli',
+        'unit_price_rial',
+        'coefficient_bp'
       })) {
         throw StateError('اطلاعات ردیف‌های متره ناقص است.');
       }
@@ -192,11 +200,12 @@ class OfflineStore {
       })) {
         throw StateError('ساختار ریز کسورات صورت‌وضعیت ناقص است.');
       }
-      final columns = await candidate.rawQuery(
-          'PRAGMA table_info(statement_deduction_lines)');
-      if (!columns.map((row) => row['name']).toSet().containsAll({
-        'statement_id', 'kind', 'amount_rial', 'basis_ref'
-      })) {
+      final columns = await candidate
+          .rawQuery('PRAGMA table_info(statement_deduction_lines)');
+      if (!columns
+          .map((row) => row['name'])
+          .toSet()
+          .containsAll({'statement_id', 'kind', 'amount_rial', 'basis_ref'})) {
         throw StateError('فیلدهای ریز کسورات ناقص است.');
       }
     }
@@ -204,31 +213,48 @@ class OfflineStore {
       if (!tables.contains('contract_adjustments')) {
         throw StateError('دفتر تعدیل مستند قرارداد در پایگاه داده موجود نیست.');
       }
-      final columns = await candidate.rawQuery(
-          'PRAGMA table_info(contract_adjustments)');
+      final columns =
+          await candidate.rawQuery('PRAGMA table_info(contract_adjustments)');
       if (!columns.map((row) => row['name']).toSet().containsAll({
-        'contract_id', 'adjustment_date', 'title', 'basis_ref', 'amount_rial'
+        'contract_id',
+        'adjustment_date',
+        'title',
+        'basis_ref',
+        'amount_rial'
       })) {
         throw StateError('فیلدهای تعدیل مستند ناقص است.');
       }
     }
     if (actual >= 8) {
       if (!tables.containsAll({'contract_variations', 'contract_guarantees'})) {
-        throw StateError('دفتر تغییرات یا ضمانت‌نامه‌ها در پایگاه داده موجود نیست.');
+        throw StateError(
+            'دفتر تغییرات یا ضمانت‌نامه‌ها در پایگاه داده موجود نیست.');
       }
       final variationColumns =
           await candidate.rawQuery('PRAGMA table_info(contract_variations)');
       if (!variationColumns.map((row) => row['name']).toSet().containsAll({
-        'contract_id', 'variation_no', 'variation_date', 'title',
-        'amount_rial', 'time_impact_days', 'status', 'basis_ref'
+        'contract_id',
+        'variation_no',
+        'variation_date',
+        'title',
+        'amount_rial',
+        'time_impact_days',
+        'status',
+        'basis_ref'
       })) {
         throw StateError('فیلدهای دستورکار تغییرات ناقص است.');
       }
       final guaranteeColumns =
           await candidate.rawQuery('PRAGMA table_info(contract_guarantees)');
       if (!guaranteeColumns.map((row) => row['name']).toSet().containsAll({
-        'contract_id', 'kind', 'guarantee_no', 'issuer', 'amount_rial',
-        'issue_date', 'expiry_date', 'status'
+        'contract_id',
+        'kind',
+        'guarantee_no',
+        'issuer',
+        'amount_rial',
+        'issue_date',
+        'expiry_date',
+        'status'
       })) {
         throw StateError('فیلدهای ضمانت‌نامه ناقص است.');
       }
@@ -237,33 +263,85 @@ class OfflineStore {
       if (!tables.contains('document_attachments')) {
         throw StateError('جدول پیوست مدارک در پایگاه داده موجود نیست.');
       }
-      final columns = await candidate.rawQuery(
-          'PRAGMA table_info(document_attachments)');
+      final columns =
+          await candidate.rawQuery('PRAGMA table_info(document_attachments)');
       if (!columns.map((row) => row['name']).toSet().containsAll({
-        'company_id', 'contract_id', 'entity_type', 'entity_id',
-        'file_name', 'mime_type', 'byte_size', 'sha256', 'content'
+        'company_id',
+        'contract_id',
+        'entity_type',
+        'entity_id',
+        'file_name',
+        'mime_type',
+        'byte_size',
+        'sha256',
+        'content'
       })) {
         throw StateError('فیلدهای پیوست مدارک ناقص است.');
       }
     }
-    if (actual >= 10) {
+    if (actual >= 11) {
+      final paymentColumns =
+          await candidate.rawQuery('PRAGMA table_info(payments)');
+      if (!paymentColumns
+          .map((row) => row['name'])
+          .toSet()
+          .contains('payment_method')) {
+        throw StateError('فیلد روش پرداخت در پایگاه داده موجود نیست.');
+      }
+    }
+    if (actual >= 12) {
       if (!tables.containsAll({
-        'accounting_accounts', 'journal_entries', 'journal_lines'
+        'warehouses',
+        'inventory_items',
+        'purchase_orders',
+        'purchase_order_lines',
+        'stock_movements'
       })) {
+        throw StateError('ساختار انبار و خرید در پایگاه داده موجود نیست.');
+      }
+      final movementColumns =
+          await candidate.rawQuery('PRAGMA table_info(stock_movements)');
+      if (!movementColumns.map((row) => row['name']).toSet().containsAll({
+        'company_id',
+        'contract_id',
+        'warehouse_id',
+        'item_id',
+        'direction',
+        'quantity_milli',
+        'unit_cost_rial'
+      })) {
+        throw StateError('فیلدهای جابجایی انبار ناقص است.');
+      }
+      final orderColumns =
+          await candidate.rawQuery('PRAGMA table_info(purchase_orders)');
+      if (!orderColumns
+          .map((row) => row['name'])
+          .toSet()
+          .containsAll({'order_no', 'status', 'supplier_name', 'expense_id'})) {
+        throw StateError('فیلدهای سفارش خرید ناقص است.');
+      }
+    }
+    if (actual >= 10) {
+      if (!tables.containsAll(
+          {'accounting_accounts', 'journal_entries', 'journal_lines'})) {
         throw StateError('دفتر کل حسابداری در پایگاه داده موجود نیست.');
       }
       final lineColumns =
           await candidate.rawQuery('PRAGMA table_info(journal_lines)');
-      if (!lineColumns.map((row) => row['name']).toSet().containsAll({
-        'entry_id', 'account_id', 'debit_rial', 'credit_rial'
-      })) {
+      if (!lineColumns.map((row) => row['name']).toSet().containsAll(
+          {'entry_id', 'account_id', 'debit_rial', 'credit_rial'})) {
         throw StateError('فیلدهای ردیف‌های دفتر روزنامه ناقص است.');
       }
       final entryColumns =
           await candidate.rawQuery('PRAGMA table_info(journal_entries)');
       if (!entryColumns.map((row) => row['name']).toSet().containsAll({
-        'company_id', 'contract_id', 'entry_no', 'entry_date',
-        'source_type', 'source_id', 'status'
+        'company_id',
+        'contract_id',
+        'entry_no',
+        'entry_date',
+        'source_type',
+        'source_id',
+        'status'
       })) {
         throw StateError('فیلدهای دفتر روزنامه ناقص است.');
       }
@@ -321,9 +399,9 @@ class OfflineStore {
   /// then deletes that file even if the verification fails.
   Future<void> verifyBackupDatabase(Uint8List sqlite) async {
     if (_maintenance) throw StateError('عملیات نگهداری در حال اجرا است.');
-    if (sqlite.length < 100 || sqlite.length > 256 * 1024 * 1024 ||
-        !String.fromCharCodes(sqlite.take(16))
-            .startsWith('SQLite format 3')) {
+    if (sqlite.length < 100 ||
+        sqlite.length > 256 * 1024 * 1024 ||
+        !String.fromCharCodes(sqlite.take(16)).startsWith('SQLite format 3')) {
       throw const FormatException('فایل دیتابیس معتبر نیست.');
     }
     _maintenance = true;
@@ -605,6 +683,7 @@ class OfflineStore {
     required String date,
     required ExpenseDetail expenseDetail,
     int paidRial = 0,
+    String paymentMethod = 'TRANSFER',
     String? memo,
   }) async {
     if (amountRial <= 0 || paidRial < 0 || paidRial > amountRial) {
@@ -612,6 +691,10 @@ class OfflineStore {
     }
     final error = expenseDetail.validate();
     if (error != null) throw ArgumentError(error);
+    if (paidRial > 0) {
+      final methodProblem = validatePaymentMethod(paymentMethod);
+      if (methodProblem != null) throw ArgumentError(methodProblem);
+    }
     return db.transaction((txn) async {
       final expenseId = await txn.insert('expenses', {
         'contract_id': contractId,
@@ -628,6 +711,7 @@ class OfflineStore {
           'contract_id': contractId,
           'payment_date': date,
           'amount_rial': paidRial,
+          'payment_method': paymentMethod,
           'memo': 'پرداخت هنگام ثبت هزینه شماره $expenseId',
         });
         await txn.insert('expense_payment_allocations', {
@@ -645,9 +729,12 @@ class OfflineStore {
     int expenseId, {
     required int amountRial,
     required String date,
+    String paymentMethod = 'TRANSFER',
     String? memo,
   }) async {
     if (amountRial <= 0) throw ArgumentError('مبلغ پرداخت نامعتبر است');
+    final methodProblem = validatePaymentMethod(paymentMethod);
+    if (methodProblem != null) throw ArgumentError(methodProblem);
     return db.transaction((txn) async {
       final expenses = await txn.query('expenses',
           columns: ['amount_rial'],
@@ -665,6 +752,7 @@ class OfflineStore {
         'contract_id': contractId,
         'payment_date': date,
         'amount_rial': amountRial,
+        'payment_method': paymentMethod,
         'memo': memo?.trim().isNotEmpty == true
             ? memo!.trim()
             : 'پرداخت هزینه شماره $expenseId',
@@ -702,17 +790,22 @@ class OfflineStore {
           [expenseId]);
       final paid = rows.first['paid'] as int;
       if (amountRial < paid) {
-        throw ArgumentError('مبلغ هزینه نمی‌تواند کمتر از پرداخت‌های ثبت‌شده باشد.');
+        throw ArgumentError(
+            'مبلغ هزینه نمی‌تواند کمتر از پرداخت‌های ثبت‌شده باشد.');
       }
-      return txn.update('expenses', {
-        'expense_date': date,
-        'category': expenseDetail.categoryTitle,
-        'category_code': expenseDetail.categoryCode,
-        'detail_title': expenseDetail.detailTitle.trim(),
-        'counterparty_name': expenseDetail.counterpartyName.trim(),
-        'amount_rial': amountRial,
-        'memo': memo?.trim(),
-      }, where: 'id=? AND contract_id=?', whereArgs: [expenseId, contractId]);
+      return txn.update(
+          'expenses',
+          {
+            'expense_date': date,
+            'category': expenseDetail.categoryTitle,
+            'category_code': expenseDetail.categoryCode,
+            'detail_title': expenseDetail.detailTitle.trim(),
+            'counterparty_name': expenseDetail.counterpartyName.trim(),
+            'amount_rial': amountRial,
+            'memo': memo?.trim(),
+          },
+          where: 'id=? AND contract_id=?',
+          whereArgs: [expenseId, contractId]);
     });
   }
 
@@ -727,16 +820,20 @@ class OfflineStore {
     if (amountRial <= 0) throw ArgumentError('مبلغ دریافت نامعتبر است.');
     final problem = receiptDetail.validate();
     if (problem != null) throw ArgumentError(problem);
-    final count = await db.update('receipts', {
-      'receipt_date': date,
-      'amount_rial': amountRial,
-      'category_code': receiptDetail.categoryCode,
-      'detail_title': receiptDetail.detailTitle.trim(),
-      'counterparty_name': receiptDetail.payerName.trim(),
-      'payment_method': receiptDetail.paymentMethod,
-      'reference_no': receiptDetail.referenceNo.trim(),
-      'memo': memo?.trim(),
-    }, where: 'id=? AND contract_id=?', whereArgs: [receiptId, contractId]);
+    final count = await db.update(
+        'receipts',
+        {
+          'receipt_date': date,
+          'amount_rial': amountRial,
+          'category_code': receiptDetail.categoryCode,
+          'detail_title': receiptDetail.detailTitle.trim(),
+          'counterparty_name': receiptDetail.payerName.trim(),
+          'payment_method': receiptDetail.paymentMethod,
+          'reference_no': receiptDetail.referenceNo.trim(),
+          'memo': memo?.trim(),
+        },
+        where: 'id=? AND contract_id=?',
+        whereArgs: [receiptId, contractId]);
     if (count != 1) throw StateError('دریافت در این قرارداد پیدا نشد.');
     return count;
   }
@@ -761,15 +858,19 @@ class OfflineStore {
             .contains(status)) {
       throw ArgumentError('اطلاعات صورت‌وضعیت معتبر نیست.');
     }
-    final count = await db.update('statements', {
-      'statement_no': number.trim(),
-      'statement_date': date,
-      'gross_rial': grossRial,
-      'vat_rial': vatRial,
-      'deductions_rial': deductionsRial,
-      'status': status,
-      'description': description.trim(),
-    }, where: 'id=? AND contract_id=?', whereArgs: [statementId, contractId]);
+    final count = await db.update(
+        'statements',
+        {
+          'statement_no': number.trim(),
+          'statement_date': date,
+          'gross_rial': grossRial,
+          'vat_rial': vatRial,
+          'deductions_rial': deductionsRial,
+          'status': status,
+          'description': description.trim(),
+        },
+        where: 'id=? AND contract_id=?',
+        whereArgs: [statementId, contractId]);
     if (count != 1) throw StateError('صورت‌وضعیت در این قرارداد پیدا نشد.');
     return count;
   }
@@ -818,16 +919,16 @@ class OfflineStore {
               whereArgs: [link['payment_id'], contractId]);
         }
       } else {
-        final relation = kind == FinanceKind.receipts
-            ? 'receipt_id'
-            : 'statement_id';
+        final relation =
+            kind == FinanceKind.receipts ? 'receipt_id' : 'statement_id';
         final linked = await txn.query('statement_receipt_allocations',
             columns: [relation],
             where: relation + '=?',
             whereArgs: [recordId],
             limit: 1);
         if (linked.isNotEmpty) {
-          throw StateError('این سند به تسویه دیگری متصل است؛ حذف آن مجاز نیست.');
+          throw StateError(
+              'این سند به تسویه دیگری متصل است؛ حذف آن مجاز نیست.');
         }
         // Even reversed allocations must remain auditable. Do not erase cash
         // receipts or statement records with immutable allocation history.
@@ -848,8 +949,7 @@ class OfflineStore {
             whereArgs: [kind.table, recordId, contractId]);
       }
       final count = await txn.delete(table,
-          where: 'id=? AND contract_id=?',
-          whereArgs: [recordId, contractId]);
+          where: 'id=? AND contract_id=?', whereArgs: [recordId, contractId]);
       if (count != 1) throw StateError('حذف سند انجام نشد.');
       return count;
     });
@@ -1057,8 +1157,8 @@ class OfflineStore {
               '${description.isEmpty ? '' : ' | $description'}',
         ));
       }
-      final variations = await txn
-          .query('contract_variations', where: 'contract_id=?', whereArgs: [contractId]);
+      final variations = await txn.query('contract_variations',
+          where: 'contract_id=?', whereArgs: [contractId]);
       for (final row in variations) {
         final days = (row['time_impact_days'] as int?) ?? 0;
         final description = (row['description'] ?? '').toString().trim();
@@ -1076,8 +1176,8 @@ class OfflineStore {
           ].join(' | '),
         ));
       }
-      final guarantees = await txn
-          .query('contract_guarantees', where: 'contract_id=?', whereArgs: [contractId]);
+      final guarantees = await txn.query('contract_guarantees',
+          where: 'contract_id=?', whereArgs: [contractId]);
       for (final row in guarantees) {
         rows.add(ReportRecord(
           kind: 'guarantees',

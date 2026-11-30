@@ -174,7 +174,7 @@ class DeductionMigrationTests(unittest.TestCase):
     def test_wiring_for_real_upgrade_and_ui_is_present(self):
         store = (ROOT / 'lib/data/offline_store.dart').read_text(
             encoding='utf-8')
-        self.assertIn('databaseVersion = 10',store)
+        self.assertIn('databaseVersion = 12',store)
         self.assertIn('upgradeDeductionDatabase(db, oldVersion, newVersion)',store)
         self.assertIn("'statement_deduction_audit'",store)
         screen = (ROOT / 'lib/screens/finance_screen.dart').read_text(

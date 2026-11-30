@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../core/format.dart';
 import '../core/theme.dart';
 import '../data/offline_store.dart';
+import '../finance/payment_method.dart';
 import '../widgets/date_field.dart';
 import '../widgets/ui.dart';
 
@@ -25,6 +26,7 @@ class _ExpensePaymentSheetState extends State<ExpensePaymentSheet> {
   late String date;
   bool saving = false;
   bool settleRemaining = false;
+  String paymentMethod = 'TRANSFER';
 
   @override
   void initState() {
@@ -48,7 +50,10 @@ class _ExpensePaymentSheetState extends State<ExpensePaymentSheet> {
     setState(() => saving = true);
     try {
       await widget.store.addExpensePayment(widget.contractId, widget.expenseId,
-          amountRial: rial, date: date, memo: note.text);
+          amountRial: rial,
+          date: date,
+          memo: note.text,
+          paymentMethod: paymentMethod);
       if (mounted) Navigator.pop(context, true);
     } catch (error) {
       if (mounted) showFeedback(context, 'پرداخت ثبت نشد: $error', error: true);
@@ -115,6 +120,23 @@ class _ExpensePaymentSheetState extends State<ExpensePaymentSheet> {
                           onChanged: (value) {
                             if (value != null) setState(() => date = value);
                           }),
+                      const SizedBox(height: 12),
+                      DropdownButtonFormField<String>(
+                        initialValue: paymentMethod,
+                        isExpanded: true,
+                        decoration: const InputDecoration(
+                            labelText: 'روش پرداخت *',
+                            prefixIcon: Icon(Icons.account_balance_outlined)),
+                        items: [
+                          for (final method in paymentMethods.entries)
+                            DropdownMenuItem(
+                                value: method.key, child: Text(method.value)),
+                        ],
+                        onChanged: saving
+                            ? null
+                            : (value) => setState(
+                                () => paymentMethod = value ?? 'TRANSFER'),
+                      ),
                       const SizedBox(height: 12),
                       TextFormField(
                           controller: note,

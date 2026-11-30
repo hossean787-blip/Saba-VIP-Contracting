@@ -26,6 +26,7 @@ class PaymentStore extends Fake implements OfflineStore {
     required String date,
     required ExpenseDetail expenseDetail,
     int paidRial = 0,
+    String paymentMethod = 'TRANSFER',
     String? memo,
   }) {
     expenses.add((
@@ -43,6 +44,7 @@ class PaymentStore extends Fake implements OfflineStore {
     int expenseId, {
     required int amountRial,
     required String date,
+    String paymentMethod = 'TRANSFER',
     String? memo,
   }) {
     expect(contractId, 7);

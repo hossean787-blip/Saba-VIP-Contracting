@@ -82,8 +82,8 @@ class _DeviceAuthGateState extends State<DeviceAuthGate>
     try {
       final enabled = await DeviceAuthSettings.isEnabled();
       if (!mounted) return;
-      final elapsed = previous == null ? null
-          : DateTime.now().difference(previous);
+      final elapsed =
+          previous == null ? null : DateTime.now().difference(previous);
       final lock = shouldRequireDeviceAuth(
         previouslyEnabled: _enabled,
         enabled: enabled,
@@ -137,19 +137,19 @@ class _DeviceAuthGateState extends State<DeviceAuthGate>
   @override
   Widget build(BuildContext context) {
     if (_checking) {
-      return const Scaffold(
-          body: Center(child: CircularProgressIndicator()));
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
     if (_enabled && _covered) {
       return const Scaffold(
-        body: Center(child: Icon(Icons.lock_outline,
-            color: champagne, size: 64)),
+        body:
+            Center(child: Icon(Icons.lock_outline, color: champagne, size: 64)),
       );
     }
     if (!_enabled || _unlocked) return widget.child;
     return Scaffold(
       body: SafeArea(
-        child: Center(child: Padding(
+        child: Center(
+            child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 25),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -157,25 +157,28 @@ class _DeviceAuthGateState extends State<DeviceAuthGate>
               const Icon(Icons.lock_person_outlined,
                   color: champagne, size: 64),
               const SizedBox(height: 22),
-              const Text('پیمانکاری صبا VIP',
-                style: TextStyle(fontSize: 24,
-                    fontWeight: FontWeight.w800, color: ivory)),
+              const Text('پیمانکاری سورا',
+                  style: TextStyle(
+                      fontSize: 24, fontWeight: FontWeight.w800, color: ivory)),
               const SizedBox(height: 12),
-              const Text('اطلاعات مالی قفل است. برای ادامه از اثرانگشت، '
-                'تشخیص چهره یا رمز قفل دستگاه استفاده کنید.',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: muted, height: 1.7)),
+              const Text(
+                  'اطلاعات مالی قفل است. برای ادامه از اثرانگشت، '
+                  'تشخیص چهره یا رمز قفل دستگاه استفاده کنید.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: muted, height: 1.7)),
               if (_error != null) ...[
                 const SizedBox(height: 16),
-                Text(_error!, textAlign: TextAlign.center,
-                  style: const TextStyle(color: Color(0xFFFFB1A4))),
+                Text(_error!,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: Color(0xFFFFB1A4))),
               ],
               const SizedBox(height: 24),
               FilledButton.icon(
                 onPressed: _authenticating ? null : _unlock,
                 icon: const Icon(Icons.fingerprint),
                 label: Text(_authenticating
-                    ? 'در حال تأیید هویت...' : 'باز کردن برنامه'),
+                    ? 'در حال تأیید هویت...'
+                    : 'باز کردن برنامه'),
               ),
             ],
           ),

@@ -1,7 +1,8 @@
 {
-  "project": "Saba VIP Contracting (standalone)",
-  "release": "2.0.0",
-  "build": 16,
+  "project": "Soora Contracting (standalone)",
+  "display_name_fa": "پیمانکاری سورا",
+  "release": "2.1.0",
+  "build": 17,
   "verified_at": "2026-11-30",
   "verified_in": "local Linux cloud workspace",
   "toolchain": {
@@ -14,12 +15,12 @@
       "command": "flutter analyze"
     },
     "flutter_test": {
-      "passed": 109,
+      "passed": 117,
       "failed": 0,
       "command": "flutter test"
     },
     "python_sqlite_tests": {
-      "passed": 151,
+      "passed": 158,
       "failed": 0,
       "command": "python3 -m unittest discover -s tests_python -p 'test_*.py'"
     },
@@ -29,36 +30,42 @@
       "report": "dist/SPECIALIST_QA.json"
     },
     "database_migration": {
-      "from": 8,
-      "to": 10,
+      "from": 10,
+      "to": 12,
       "additive": true,
       "preserves_existing_rows": true,
       "tested": true
     }
   },
+  "new_in_2_1_0": [
+    "Display name changed to Soora Contracting while package id, SQLite filename and .svb backup format stay unchanged",
+    "Real warehouse master data, stock items and cumulative balances in integer milli-units",
+    "Immutable stock in/out movements with SQLite insufficient-stock guard and company/contract scope checks",
+    "Purchase orders with draft/approved/received/cancelled lifecycle and locked approved fields",
+    "Atomic purchase receiving: stock in, recognised purchase expense and optional allocated payment",
+    "Stock issue never recognises a second expense",
+    "Standalone (unallocated) payments debit a supplier advance account instead of creating a negative payable",
+    "Expense payment forms now capture cash/check/bank method used by the ledger",
+    "Additive SQLite v10 to v11 to v12 migrations and restore-time schema validation",
+    "Dart model tests and SQLite integrity tests for module and payment behaviour"
+  ],
   "new_in_2_0_0": [
     "Real double-entry general ledger with four-level chart of accounts (group, collective, ledger, detail)",
     "Journal, trial balance, income statement, balance sheet and account movement views",
     "Automatic balanced postings from expenses, payments, receipts and APPROVED statements only",
     "Balanced manual journals, immutable posted entries and reversing corrective entries",
     "Contract/expense/statement file attachments stored as SQLite BLOBs with SHA-256 and 10 MB limit",
-    "Cross-contract and cross-company attachment links rejected by SQLite triggers",
-    "Attachments automatically included in the existing AES-256-GCM .svb snapshot backup",
-    "Additive SQLite v8 to v9 to v10 migrations and restore-time schema validation",
-    "Dart model tests and SQLite integrity tests for both modules"
-  ],
-  "new_in_1_1_0": [
-    "Variation orders with amount/time impact, approval lifecycle and SQLite lock after approval",
-    "Guarantee ledger with issuer, issue/expiry dates, release/claim lifecycle and 30-day expiry reminders"
+    "Attachments automatically included in the existing AES-256-GCM .svb snapshot backup"
   ],
   "implemented_but_not_device_tested": [
-    "accounting dashboard and manual journal on a physical Android device",
+    "accounting dashboard, manual journal, attachments and inventory screens on a physical Android device",
     "file picker, share/open and deletion of attachments on a physical device",
-    "attachment preservation through encrypt, share and restore on a physical device"
+    "attachment and warehouse data preservation through encrypt, share and restore on a physical device"
   ],
   "not_implemented_yet": [
-    "inventory and multi-warehouse stock movements",
-    "purchasing, supplier quotations, purchase orders and goods receipts",
+    "warehouse transfers, cycle counting and FIFO/average valuation",
+    "purchase requests, quotations, multi-supplier comparison and three-way invoice matching",
+    "purchase returns and stock reversals (movements are append-only)",
     "sales invoices, returns and customer receivables beyond project statements",
     "HR, attendance, payroll, insurance and payroll tax calculation",
     "fixed assets, depreciation and machinery cost allocation",
@@ -77,6 +84,7 @@
     "real-device install and upgrade from an earlier release",
     "release APK signing and signature/package inspection",
     "encrypted backup restore on a physical device",
+    "warehouse and purchasing UI on a physical device",
     "multi-device sync and multi-user approval workflow (not implemented)"
   ],
   "blocking_release_requirements": [
