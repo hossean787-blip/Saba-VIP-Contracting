@@ -61,7 +61,7 @@ extension BudgetStore on OfflineStore {
       'contract_budgets',
       columns: ['id'],
       where: 'company_id=? AND contract_id=? AND category_code=? '
-          "AND status != 'CANCELLED' AND NOT(period_end < ? OR period_start > ?)",
+          'AND NOT(period_end < ? OR period_start > ?)',
       whereArgs: [companyId, contractId, categoryCode, periodStart, periodEnd],
       limit: 1,
     );
