@@ -1,8 +1,8 @@
 {
   "project": "Saba VIP Contracting (standalone)",
-  "release": "1.1.0",
-  "build": 15,
-  "verified_at": "2026-11-29",
+  "release": "2.0.0",
+  "build": 16,
+  "verified_at": "2026-11-30",
   "verified_in": "local Linux cloud workspace",
   "toolchain": {
     "flutter": "3.50.1 stable",
@@ -14,12 +14,12 @@
       "command": "flutter analyze"
     },
     "flutter_test": {
-      "passed": 98,
+      "passed": 108,
       "failed": 0,
       "command": "flutter test"
     },
     "python_sqlite_tests": {
-      "passed": 138,
+      "passed": 151,
       "failed": 0,
       "command": "python3 -m unittest discover -s tests_python -p 'test_*.py'"
     },
@@ -29,24 +29,44 @@
       "report": "dist/SPECIALIST_QA.json"
     },
     "database_migration": {
-      "from": 7,
-      "to": 8,
+      "from": 8,
+      "to": 10,
       "additive": true,
       "preserves_existing_rows": true,
       "tested": true
     }
   },
+  "new_in_2_0_0": [
+    "Real double-entry general ledger with four-level chart of accounts (group, collective, ledger, detail)",
+    "Journal, trial balance, income statement, balance sheet and account movement views",
+    "Automatic balanced postings from expenses, payments, receipts and APPROVED statements only",
+    "Balanced manual journals, immutable posted entries and reversing corrective entries",
+    "Contract/expense/statement file attachments stored as SQLite BLOBs with SHA-256 and 10 MB limit",
+    "Cross-contract and cross-company attachment links rejected by SQLite triggers",
+    "Attachments automatically included in the existing AES-256-GCM .svb snapshot backup",
+    "Additive SQLite v8 to v9 to v10 migrations and restore-time schema validation",
+    "Dart model tests and SQLite integrity tests for both modules"
+  ],
   "new_in_1_1_0": [
     "Variation orders with amount/time impact, approval lifecycle and SQLite lock after approval",
-    "Guarantee ledger with issuer, issue/expiry dates, release/claim lifecycle and 30-day expiry reminders",
-    "Variations and guarantees included in contract report records, PDF and XLSX exports",
-    "SQLite v7 to v8 additive migration and restore-time schema validation",
-    "Dart model and SQLite regression tests for both documents"
+    "Guarantee ledger with issuer, issue/expiry dates, release/claim lifecycle and 30-day expiry reminders"
   ],
-  "new_in_1_0_0": [
-    "Documented, immutable contract adjustment ledger with derived adjusted value",
-    "Subcontractor exposure screen derived from subcontract expenses and allocated payments",
-    "SQLite v6 to v7 additive migration and restore-time schema validation"
+  "implemented_but_not_device_tested": [
+    "accounting dashboard and manual journal on a physical Android device",
+    "file picker, share/open and deletion of attachments on a physical device",
+    "attachment preservation through encrypt, share and restore on a physical device"
+  ],
+  "not_implemented_yet": [
+    "inventory and multi-warehouse stock movements",
+    "purchasing, supplier quotations, purchase orders and goods receipts",
+    "sales invoices, returns and customer receivables beyond project statements",
+    "HR, attendance, payroll, insurance and payroll tax calculation",
+    "fixed assets, depreciation and machinery cost allocation",
+    "HSE incidents, inspections and corrective actions",
+    "correspondence archive, approval workflow and document versioning",
+    "multi-user RBAC, multi-company tenancy, API and multi-device sync",
+    "fiscal period closing, budgeting and budget variance",
+    "automatic statutory tax/insurance/index engine with effective-dated rules"
   ],
   "previous_ci_evidence": {
     "quality_workflow_run": 43000299222,
@@ -57,13 +77,13 @@
     "real-device install and upgrade from an earlier release",
     "release APK signing and signature/package inspection",
     "encrypted backup restore on a physical device",
-    "file attachments, multi-device sync and multi-user approval workflow (not implemented)"
+    "multi-device sync and multi-user approval workflow (not implemented)"
   ],
   "blocking_release_requirements": [
     "real-device upgrade and acceptance test",
     "verified backup and restore on target devices",
     "release signing with the permanent certificate",
     "publisher identity, legal privacy policy and support commitments",
-    "internal SQLite at-rest encryption assessment"
+    "internal SQLite and attachment at-rest encryption assessment"
   ]
 }

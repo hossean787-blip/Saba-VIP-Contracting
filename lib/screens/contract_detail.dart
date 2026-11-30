@@ -16,6 +16,8 @@ import 'adjustments_screen.dart';
 import 'subcontractors_screen.dart';
 import 'variations_screen.dart';
 import 'guarantees_screen.dart';
+import 'attachments_screen.dart';
+import '../finance/attachment_model.dart';
 
 class ContractDetailScreen extends StatefulWidget {
   const ContractDetailScreen(
@@ -94,8 +96,8 @@ class _ContractDetailScreenState extends State<ContractDetailScreen> {
       builder: (dialogContext) => AlertDialog(
         title: const Text('حذف سند'),
         content: Text(kind == 'expenses'
-            ? 'با حذف این هزینه، پرداخت‌های اختصاصی آن نیز حذف می‌شوند. اگر پرداخت مشترک باشد، عملیات متوقف می‌شود. حذف قابل بازگشت نیست.'
-            : 'این سند حذف می‌شود. در صورت وجود وابستگی مالی، حذف مسدود خواهد شد. ادامه می‌دهید؟'),
+            ? 'با حذف این هزینه، پرداخت‌های اختصاصی آن و پیوست‌های همان هزینه نیز حذف می‌شوند. اگر پرداخت مشترک باشد، عملیات متوقف می‌شود. حذف قابل بازگشت نیست.'
+            : 'این سند و پیوست‌های آن حذف می‌شود. در صورت وجود وابستگی مالی، حذف مسدود خواهد شد. ادامه می‌دهید؟'),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(dialogContext, false),
@@ -126,6 +128,21 @@ class _ContractDetailScreenState extends State<ContractDetailScreen> {
         showFeedback(context, 'حذف انجام نشد: $error', error: true);
       }
     }
+  }
+
+  Future<void> _openAttachments(
+      AttachmentEntity entity, int entityId, String title) async {
+    await Navigator.push(
+        context,
+        MaterialPageRoute(
+            builder: (_) => AttachmentsScreen(
+                  store: widget.store,
+                  companyId: widget.company['id'] as int,
+                  contractId: widget.contractId,
+                  entity: entity,
+                  entityId: entityId,
+                  entityTitle: title,
+                )));
   }
 
   Future<void> _openDeductions(Map<String, Object?> row) async {
@@ -331,6 +348,15 @@ class _ContractDetailScreenState extends State<ContractDetailScreen> {
                                       _deleteDocument(kind, r);
                                     } else if (action == 'deductions') {
                                       _openDeductions(r);
+                                    } else if (action == 'attachments') {
+                                      _openAttachments(
+                                          kind == 'expenses'
+                                              ? AttachmentEntity.expense
+                                              : AttachmentEntity.statement,
+                                          r['id'] as int,
+                                          kind == 'expenses'
+                                              ? 'هزینه ${r['category']}'
+                                              : 'صورت‌وضعیت ${r['statement_no']}');
                                     }
                                   },
                                   itemBuilder: (context) => [
@@ -342,6 +368,10 @@ class _ContractDetailScreenState extends State<ContractDetailScreen> {
                                       const PopupMenuItem(
                                         value: 'deductions',
                                         child: Text('ریز کسورات و مستندات')),
+                                    if (kind == 'expenses' || isStatement)
+                                      const PopupMenuItem(
+                                        value: 'attachments',
+                                        child: Text('مدارک و پیوست‌ها')),
                                   ],
                                 ),
                               ]))));
@@ -496,6 +526,15 @@ class _ContractDetailScreenState extends State<ContractDetailScreen> {
                               ))),
                   icon: const Icon(Icons.shield_outlined),
                   label: const Text('ضمانت‌نامه‌ها و سررسید'),
+                ),
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  onPressed: () => _openAttachments(
+                      AttachmentEntity.contract,
+                      widget.contractId,
+                      'مدارک قرارداد ${c['contract_no']}'),
+                  icon: const Icon(Icons.attach_file_rounded),
+                  label: const Text('مدارک و پیوست‌های قرارداد'),
                 ),
                 const SizedBox(height: 12),
                 Row(children: [

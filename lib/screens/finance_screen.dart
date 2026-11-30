@@ -12,6 +12,8 @@ import 'contract_detail.dart';
 import 'entry_sheet.dart';
 import 'receivables_screen.dart';
 import 'statement_deductions_screen.dart';
+import 'attachments_screen.dart';
+import '../finance/attachment_model.dart';
 
 class FinanceScreen extends StatefulWidget {
   const FinanceScreen(
@@ -82,8 +84,8 @@ class _FinanceScreenState extends State<FinanceScreen> {
       builder: (dialogContext) => AlertDialog(
         title: const Text('حذف سند'),
         content: Text(isExpense
-            ? 'هزینه و پرداخت‌هایی که فقط به این هزینه اختصاص دارند حذف می‌شوند. این عملیات قابل بازگشت نیست. از اطلاعات نسخه پشتیبان دارید؟'
-            : 'این سند از قرارداد حذف می‌شود. اگر به تسویه دیگری وابسته باشد، حذف مجاز نیست. ادامه می‌دهید؟'),
+            ? 'هزینه، پرداخت‌های اختصاصی و پیوست‌های همان هزینه حذف می‌شوند. این عملیات قابل بازگشت نیست. از اطلاعات نسخه پشتیبان دارید؟'
+            : 'این سند و پیوست‌های آن از قرارداد حذف می‌شوند. اگر به تسویه دیگری وابسته باشد، حذف مجاز نیست. ادامه می‌دهید؟'),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(dialogContext, false),
@@ -107,6 +109,26 @@ class _FinanceScreenState extends State<FinanceScreen> {
         showFeedback(context, 'حذف انجام نشد: $error', error: true);
       }
     }
+  }
+
+  Future<void> _openAttachments(Map<String, Object?> row) async {
+    final isExpense = selected == FinanceKind.expenses;
+    await Navigator.push(
+        context,
+        MaterialPageRoute(
+            builder: (_) => AttachmentsScreen(
+                  store: widget.store,
+                  companyId: companyId,
+                  contractId: widget.contractId,
+                  entity: isExpense
+                      ? AttachmentEntity.expense
+                      : AttachmentEntity.statement,
+                  entityId: row['id'] as int,
+                  entityTitle: isExpense
+                      ? 'هزینه ${row['category']}'
+                      : 'صورت‌وضعیت ${row['statement_no']}',
+                )));
+    if (mounted) _refresh();
   }
 
   Future<void> _openDeductions(Map<String, Object?> row) async {
@@ -431,6 +453,8 @@ class _FinanceScreenState extends State<FinanceScreen> {
                                   _deleteRecord(row);
                                 } else if (action == 'deductions') {
                                   _openDeductions(row);
+                                } else if (action == 'attachments') {
+                                  _openAttachments(row);
                                 }
                               },
                               itemBuilder: (context) => [
@@ -457,6 +481,16 @@ class _FinanceScreenState extends State<FinanceScreen> {
                                       Icon(Icons.account_tree_outlined, size: 18),
                                       SizedBox(width: 8),
                                       Text('ریز کسورات و مستندات'),
+                                    ]),
+                                  ),
+                                if (selected == FinanceKind.expenses ||
+                                    selected == FinanceKind.statements)
+                                  const PopupMenuItem(
+                                    value: 'attachments',
+                                    child: Row(children: [
+                                      Icon(Icons.attach_file_rounded, size: 18),
+                                      SizedBox(width: 8),
+                                      Text('مدارک و پیوست‌ها'),
                                     ]),
                                   ),
                               ],

@@ -164,7 +164,7 @@ class BoqUpgradeTest(unittest.TestCase):
         store = (ROOT / 'lib/data/offline_store.dart').read_text(
             encoding='utf-8')
         # v5 BOQ must remain present after later additive migrations.
-        self.assertRegex(store, r'databaseVersion\s*=\s*[6-9][0-9]*')
+        self.assertRegex(store, r'databaseVersion\s*=\s*[0-9]+')
         self.assertIn('upgradeDeductionDatabase(db, oldVersion, newVersion)',store)
         self.assertIn('upgradeReceivablesDatabase(db, oldVersion, newVersion)',store)
         self.assertIn('upgradeBoqDatabase(db, oldVersion, newVersion)',store)

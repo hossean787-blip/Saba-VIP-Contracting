@@ -15,6 +15,8 @@ import 'deduction_migration.dart';
 import 'adjustment_migration.dart';
 import 'variation_migration.dart';
 import 'guarantee_migration.dart';
+import 'attachment_migration.dart';
+import 'accounting_migration.dart';
 
 class ContractDraft {
   const ContractDraft({
@@ -44,7 +46,7 @@ class OfflineStore {
   Database db;
   final String databasePath;
   bool _maintenance = false;
-  static const databaseVersion = 8;
+  static const databaseVersion = 10;
 
   static Future<OfflineStore> open() async {
     final folder = await getDatabasesPath();
@@ -92,6 +94,8 @@ class OfflineStore {
         await upgradeAdjustmentDatabase(db, oldVersion, newVersion);
         await upgradeVariationDatabase(db, oldVersion, newVersion);
         await upgradeGuaranteeDatabase(db, oldVersion, newVersion);
+        await upgradeAttachmentDatabase(db, oldVersion, newVersion);
+        await upgradeAccountingDatabase(db, oldVersion, newVersion);
       },
       onConfigure: (d) async => d.execute('PRAGMA foreign_keys=ON'),
     );
@@ -218,6 +222,41 @@ class OfflineStore {
         'issue_date', 'expiry_date', 'status'
       })) {
         throw StateError('فیلدهای ضمانت‌نامه ناقص است.');
+      }
+    }
+    if (actual >= 9) {
+      if (!tables.contains('document_attachments')) {
+        throw StateError('جدول پیوست مدارک در پایگاه داده موجود نیست.');
+      }
+      final columns = await candidate.rawQuery(
+          'PRAGMA table_info(document_attachments)');
+      if (!columns.map((row) => row['name']).toSet().containsAll({
+        'company_id', 'contract_id', 'entity_type', 'entity_id',
+        'file_name', 'mime_type', 'byte_size', 'sha256', 'content'
+      })) {
+        throw StateError('فیلدهای پیوست مدارک ناقص است.');
+      }
+    }
+    if (actual >= 10) {
+      if (!tables.containsAll({
+        'accounting_accounts', 'journal_entries', 'journal_lines'
+      })) {
+        throw StateError('دفتر کل حسابداری در پایگاه داده موجود نیست.');
+      }
+      final lineColumns =
+          await candidate.rawQuery('PRAGMA table_info(journal_lines)');
+      if (!lineColumns.map((row) => row['name']).toSet().containsAll({
+        'entry_id', 'account_id', 'debit_rial', 'credit_rial'
+      })) {
+        throw StateError('فیلدهای ردیف‌های دفتر روزنامه ناقص است.');
+      }
+      final entryColumns =
+          await candidate.rawQuery('PRAGMA table_info(journal_entries)');
+      if (!entryColumns.map((row) => row['name']).toSet().containsAll({
+        'company_id', 'contract_id', 'entry_no', 'entry_date',
+        'source_type', 'source_id', 'status'
+      })) {
+        throw StateError('فیلدهای دفتر روزنامه ناقص است.');
       }
     }
   }
@@ -792,6 +831,12 @@ class OfflineStore {
           throw StateError(
               'این سند سابقه تخصیص دارد و برای حفظ ردپای مالی قابل حذف نیست.');
         }
+      }
+      // Attachments belong to their document and must not survive as orphans.
+      if (kind == FinanceKind.expenses || kind == FinanceKind.statements) {
+        await txn.delete('document_attachments',
+            where: 'entity_type=? AND entity_id=? AND contract_id=?',
+            whereArgs: [kind.table, recordId, contractId]);
       }
       final count = await txn.delete(table,
           where: 'id=? AND contract_id=?',

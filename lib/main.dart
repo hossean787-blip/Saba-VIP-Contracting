@@ -14,6 +14,7 @@ import 'screens/operations_screen.dart';
 import 'screens/backup_screen.dart';
 import 'security/device_auth_gate.dart';
 import 'screens/about_privacy_screen.dart';
+import 'screens/accounting_screen.dart';
 import 'screens/finance_screen.dart';
 import 'finance/finance_kind.dart';
 import 'widgets/ui.dart';
@@ -218,6 +219,14 @@ class _AppShellState extends State<AppShell> {
         title: const Text('پیمانکاری صبا',
             style: TextStyle(fontWeight: FontWeight.w800)),
         actions: [
+          IconButton(
+              tooltip: 'حسابداری، دفتر کل و تراز',
+              icon: const Icon(Icons.account_balance_outlined),
+              onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) =>
+                          AccountingScreen(store: widget.store, company: c)))),
           IconButton(
               tooltip: 'درباره برنامه و حریم خصوصی',
               icon: const Icon(Icons.info_outline_rounded),
