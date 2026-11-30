@@ -1,8 +1,8 @@
 {
   "project": "Soora Contracting (standalone)",
   "display_name_fa": "پیمانکاری سورا",
-  "release": "2.2.0",
-  "build": 18,
+  "release": "2.3.0",
+  "build": 19,
   "verified_at": "2026-11-30",
   "verified_in": "local Linux cloud workspace",
   "toolchain": {
@@ -110,5 +110,13 @@
     "release signing with the permanent certificate",
     "publisher identity, legal privacy policy and support commitments",
     "internal SQLite and attachment at-rest encryption assessment"
-  ]
+  ],
+  "pending_verification": [
+    "Run flutter analyze on branch feat/contract-budget-control-v14",
+    "Run flutter test including test/budget_integration_test.dart",
+    "Run Python SQLite suite including tests_python/test_budget_v14.py",
+    "Verify additive SQLite migration v13 to v14 on an existing v13 database and restore candidate",
+    "Build and install Android APK; real-device upgrade and backup restore remain required"
+  ],
+  "verification_scope_note": "Existing verified counts and v12-to-v13 migration evidence describe the 2.2.0 baseline only. Version 2.3.0 budget changes are pending execution and must not inherit those pass counts."
 }
