@@ -71,7 +71,8 @@ const budgetV14Sql = <String>[
       OR NEW.budget_rial != OLD.budget_rial
       OR NEW.period_start != OLD.period_start
       OR NEW.period_end != OLD.period_end
-      OR COALESCE(NEW.note,'') != COALESCE(OLD.note,''))
+      OR COALESCE(NEW.note,'') != COALESCE(OLD.note,'')
+      OR COALESCE(NEW.approved_at,'') != COALESCE(OLD.approved_at,''))
     BEGIN SELECT RAISE(ABORT,'approved budget is immutable'); END''',
   r'''CREATE TRIGGER contract_budget_event_insert
     AFTER INSERT ON contract_budgets
