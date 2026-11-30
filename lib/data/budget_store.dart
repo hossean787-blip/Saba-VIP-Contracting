@@ -57,6 +57,17 @@ extension BudgetStore on OfflineStore {
         whereArgs: [contractId, companyId],
         limit: 1);
     if (contract.isEmpty) throw StateError('قرارداد در این شرکت پیدا نشد.');
+    final overlapping = await db.query(
+      'contract_budgets',
+      columns: ['id'],
+      where: 'company_id=? AND contract_id=? AND category_code=? '
+          "AND status != 'CANCELLED' AND NOT(period_end < ? OR period_start > ?)",
+      whereArgs: [companyId, contractId, categoryCode, periodStart, periodEnd],
+      limit: 1,
+    );
+    if (overlapping.isNotEmpty) {
+      throw ArgumentError('بازه این سرفصل با بودجه ثبت‌شده دیگری هم‌پوشانی دارد.');
+    }
     try {
       return await db.insert('contract_budgets', {
         'company_id': companyId,
