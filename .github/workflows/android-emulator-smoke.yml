@@ -49,4 +49,12 @@ jobs:
           profile: pixel_4
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          script: flutter test integration_test/app_smoke_test.dart -d emulator-5554 --reporter expanded
+          script: flutter test --disable-dds integration_test/app_smoke_test.dart -d emulator-5554 --reporter expanded
+      - name: Upload installable debug APK
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sora-contracting-android-debug
+          path: build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
