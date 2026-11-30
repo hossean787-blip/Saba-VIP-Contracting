@@ -10,7 +10,7 @@ on:
       - 'tool/**'
       - '.github/workflows/android-emulator-smoke.yml'
   push:
-    branches: [main]
+    branches: [main, feat/contract-budget-control-v14]
     paths:
       - 'lib/**'
       - 'integration_test/**'
