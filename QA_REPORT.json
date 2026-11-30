@@ -14,7 +14,7 @@
       "command": "flutter analyze"
     },
     "flutter_test": {
-      "passed": 108,
+      "passed": 109,
       "failed": 0,
       "command": "flutter test"
     },

@@ -7,7 +7,7 @@ flutter analyze
   No issues found.
 
 flutter test
-  108 tests passed, 0 failed.
+  109 tests passed, 0 failed.
 
 python3 -m unittest discover -s tests_python -p 'test_*.py'
   151 tests passed, 0 failed.

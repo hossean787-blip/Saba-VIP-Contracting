@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
@@ -47,6 +48,14 @@ class OfflineStore {
   final String databasePath;
   bool _maintenance = false;
   static const databaseVersion = 10;
+
+  /// Test-only entry point that opens an existing SQLite file with the same
+  /// validated migrations as production, without Android path_provider.
+  @visibleForTesting
+  static Future<OfflineStore> openAt(String path) async {
+    final database = await _openValidated(path);
+    return OfflineStore._(database, path);
+  }
 
   static Future<OfflineStore> open() async {
     final folder = await getDatabasesPath();

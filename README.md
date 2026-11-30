@@ -25,7 +25,7 @@ flutter build apk --release
 
 ## شواهد نسخه ۲.۰.۰
 - `flutter analyze`: بدون ایراد.
-- `flutter test`: ۱۰۸/۱۰۸ موفق.
+- `flutter test`: ۱۰۹/۱۰۹ موفق.
 - آزمون‌های Python/SQLite: ۱۵۱/۱۵۱ موفق (شامل مهاجرت‌های v9 و v10).
 - دروازه‌های تخصصی آفلاین: ۹/۹ موفق.
 
