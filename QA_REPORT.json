@@ -89,7 +89,7 @@
     "HSE incidents, inspections and corrective actions",
     "correspondence archive, approval workflow and document versioning",
     "multi-user RBAC, multi-company tenancy, API and multi-device sync",
-    "fiscal period closing, budgeting and budget variance",
+    "fiscal period closing",
     "automatic statutory tax/insurance/index engine with effective-dated rules"
   ],
   "previous_ci_evidence": {
@@ -118,5 +118,8 @@
     "Verify additive SQLite migration v13 to v14 on an existing v13 database and restore candidate",
     "Build and install Android APK; real-device upgrade and backup restore remain required"
   ],
-  "verification_scope_note": "Existing verified counts and v12-to-v13 migration evidence describe the 2.2.0 baseline only. Version 2.3.0 budget changes are pending execution and must not inherit those pass counts."
+  "verification_scope_note": "Existing verified counts and v12-to-v13 migration evidence describe the 2.2.0 baseline only. Version 2.3.0 budget changes are pending execution and must not inherit those pass counts.",
+  "implemented_pending_verification": [
+    "Project budget module: contract-wide and expense-category budgets, period-based actual-cost and allocated-payment aggregation, draft/approved/closed/cancelled lifecycle, immutable approved budgets and append-only event trail"
+  ]
 }
