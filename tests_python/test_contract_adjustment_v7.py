@@ -113,7 +113,7 @@ class AdjustmentMigrationTests(unittest.TestCase):
     def test_store_and_ui_are_wired(self):
         store = (ROOT / 'lib/data/offline_store.dart').read_text(
             encoding='utf-8')
-        self.assertIn('databaseVersion = 12', store)
+        self.assertIn('databaseVersion = 13', store)
         self.assertIn('upgradeAdjustmentDatabase(db, oldVersion, newVersion)',
                       store)
         self.assertIn("'contract_adjustments'", store)

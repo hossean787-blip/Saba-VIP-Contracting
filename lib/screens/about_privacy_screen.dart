@@ -20,7 +20,7 @@ class AboutPrivacyScreen extends StatelessWidget {
               Text(productNameFa,
                   style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800)),
               SizedBox(height: 4),
-              Text('نسخه ۲.۱.۰ — دفتر کل، پیوست مدارک، انبار و خرید',
+              Text('نسخه ۲.۲.۰ — دفتر کل، انبار و خرید، مناقصه، CRM، ریسک، حقوقی، ناوگان و ارز',
                   style: TextStyle(color: champagne)),
               SizedBox(height: 12),
               Text(

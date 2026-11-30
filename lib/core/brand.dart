@@ -3,4 +3,4 @@
 /// and .svb backups must keep working after the display-name change.
 const productNameFa = 'پیمانکاری سورا';
 const productShortFa = 'سورا';
-const releaseCompatibilityLabelFa = 'نسخه ۲.۱.۰';
+const releaseCompatibilityLabelFa = 'نسخه ۲.۲.۰';

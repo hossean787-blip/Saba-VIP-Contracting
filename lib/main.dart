@@ -18,6 +18,7 @@ import 'screens/about_privacy_screen.dart';
 import 'screens/accounting_screen.dart';
 import 'screens/finance_screen.dart';
 import 'screens/inventory_screen.dart';
+import 'screens/enterprise_center_screen.dart';
 import 'finance/finance_kind.dart';
 import 'widgets/ui.dart';
 
@@ -221,6 +222,14 @@ class _AppShellState extends State<AppShell> {
         title: const Text(productNameFa,
             style: TextStyle(fontWeight: FontWeight.w800)),
         actions: [
+          IconButton(
+              tooltip: 'مناقصات، مشتریان، ریسک، حقوقی، ناوگان و ارز',
+              icon: const Icon(Icons.corporate_fare_outlined),
+              onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) => EnterpriseCenterScreen(
+                          store: widget.store, company: c)))),
           IconButton(
               tooltip: 'انبار، موجودی و خرید',
               icon: const Icon(Icons.inventory_2_outlined),

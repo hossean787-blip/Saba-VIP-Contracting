@@ -20,6 +20,7 @@ import 'attachment_migration.dart';
 import 'accounting_migration.dart';
 import 'payment_migration.dart';
 import 'inventory_migration.dart';
+import 'enterprise_migration.dart';
 import '../finance/payment_method.dart';
 
 class ContractDraft {
@@ -50,7 +51,7 @@ class OfflineStore {
   Database db;
   final String databasePath;
   bool _maintenance = false;
-  static const databaseVersion = 12;
+  static const databaseVersion = 13;
 
   /// Test-only entry point that opens an existing SQLite file with the same
   /// validated migrations as production, without Android path_provider.
@@ -110,6 +111,7 @@ class OfflineStore {
         await upgradeAccountingDatabase(db, oldVersion, newVersion);
         await upgradePaymentDatabase(db, oldVersion, newVersion);
         await upgradeInventoryDatabase(db, oldVersion, newVersion);
+        await upgradeEnterpriseDatabase(db, oldVersion, newVersion);
       },
       onConfigure: (d) async => d.execute('PRAGMA foreign_keys=ON'),
     );
@@ -287,6 +289,22 @@ class OfflineStore {
           .toSet()
           .contains('payment_method')) {
         throw StateError('فیلد روش پرداخت در پایگاه داده موجود نیست.');
+      }
+    }
+    if (actual >= 13) {
+      if (!tables.containsAll({
+        'tender_opportunities', 'crm_clients', 'risk_register', 'legal_cases',
+        'fleet_assets', 'fleet_usages', 'fx_rates', 'contract_currencies',
+        'approval_requests', 'approval_steps', 'enterprise_documents'
+      })) {
+        throw StateError('ساختار ماژول‌های سازمانی در پایگاه داده موجود نیست.');
+      }
+      final stepColumns =
+          await candidate.rawQuery('PRAGMA table_info(approval_steps)');
+      if (!stepColumns.map((row) => row['name']).toSet().containsAll({
+        'request_id', 'step_no', 'approver_name', 'status'
+      })) {
+        throw StateError('فیلدهای مراحل تأیید ناقص است.');
       }
     }
     if (actual >= 12) {

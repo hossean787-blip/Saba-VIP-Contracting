@@ -1,8 +1,8 @@
 {
   "project": "Soora Contracting (standalone)",
   "display_name_fa": "پیمانکاری سورا",
-  "release": "2.1.0",
-  "build": 17,
+  "release": "2.2.0",
+  "build": 18,
   "verified_at": "2026-11-30",
   "verified_in": "local Linux cloud workspace",
   "toolchain": {
@@ -15,12 +15,12 @@
       "command": "flutter analyze"
     },
     "flutter_test": {
-      "passed": 117,
+      "passed": 132,
       "failed": 0,
       "command": "flutter test"
     },
     "python_sqlite_tests": {
-      "passed": 158,
+      "passed": 167,
       "failed": 0,
       "command": "python3 -m unittest discover -s tests_python -p 'test_*.py'"
     },
@@ -30,13 +30,30 @@
       "report": "dist/SPECIALIST_QA.json"
     },
     "database_migration": {
-      "from": 10,
-      "to": 12,
+      "from": 12,
+      "to": 13,
       "additive": true,
       "preserves_existing_rows": true,
       "tested": true
     }
   },
+  "new_in_2_2_0": [
+    "Tenders with estimate, bid, guarantee, risk score, document archive, outcome and atomic conversion to a real contract",
+    "CRM clients, interactions with follow-up, opportunities and atomic conversion to contract",
+    "Legal claims/disputes linked to contracts and company-scoped document archive",
+    "Risk register with probability x impact score enforced by SQLite, owner, mitigation and real effect",
+    "Fleet assets and usage that automatically recognise a project equipment-rental expense in the ledger",
+    "Foreign-currency contracts, dated FX rates with source, RIAL conversion and revaluation gain/loss",
+    "Multi-step internal approval workflow with substitutes, enforced order, rejection reason and SQLite lock of approved statements",
+    "Additive SQLite v12 to v13 migration, schema validation and scenario tests"
+  ],
+  "blocked_external_infrastructure": [
+    "AI contract/document analysis and Persian Q&A: requires a model service, key, data-retention policy and real-output evaluation",
+    "Employer/subcontractor portal: requires a server, account sessions, project-scoped authorization and multi-tenant isolation",
+    "Field app offline sync: requires an API, device/record idempotency keys and conflict resolution",
+    "Legally valid digital signature: requires a certificate authority and signature infrastructure",
+    "Multi-user RBAC, API rate limiting and server session management: no backend exists in this offline single-user app"
+  ],
   "new_in_2_1_0": [
     "Display name changed to Soora Contracting while package id, SQLite filename and .svb backup format stay unchanged",
     "Real warehouse master data, stock items and cumulative balances in integer milli-units",
@@ -58,7 +75,7 @@
     "Attachments automatically included in the existing AES-256-GCM .svb snapshot backup"
   ],
   "implemented_but_not_device_tested": [
-    "accounting dashboard, manual journal, attachments and inventory screens on a physical Android device",
+    "accounting dashboard, manual journal, attachments, inventory and enterprise center screens on a physical Android device",
     "file picker, share/open and deletion of attachments on a physical device",
     "attachment and warehouse data preservation through encrypt, share and restore on a physical device"
   ],
