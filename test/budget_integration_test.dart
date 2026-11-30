@@ -1,9 +1,11 @@
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sqflite/sqflite.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:saba_vip_contracting/budget/budget_model.dart';
 import 'package:saba_vip_contracting/data/budget_store.dart';
 import 'package:saba_vip_contracting/data/offline_store.dart';
+import 'package:saba_vip_contracting/finance/expense_catalog.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -84,6 +86,30 @@ void main() {
         actualRial: updated.single['actual_rial'] as int,
       ),
       7500000,
+    );
+  });
+
+  test('overlapping budget periods for the same category are rejected', () async {
+    await store.addContractBudget(
+      companyId,
+      contractId,
+      title: 'بودجه اول',
+      categoryCode: 'materials',
+      budgetRial: 1000000,
+      periodStart: '2026-11-01',
+      periodEnd: '2026-11-20',
+    );
+    await expectLater(
+      store.addContractBudget(
+        companyId,
+        contractId,
+        title: 'بودجه هم‌پوشان',
+        categoryCode: 'materials',
+        budgetRial: 2000000,
+        periodStart: '2026-11-15',
+        periodEnd: '2026-12-10',
+      ),
+      throwsA(isA<ArgumentError>()),
     );
   });
 
