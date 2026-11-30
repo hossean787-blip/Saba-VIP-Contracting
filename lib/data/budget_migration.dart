@@ -38,6 +38,24 @@ const budgetV14Sql = <String>[
       SELECT 1 FROM contracts c
       WHERE c.id=NEW.contract_id AND c.company_id=NEW.company_id)
     BEGIN SELECT RAISE(ABORT,'budget contract scope mismatch'); END''',
+  r'''CREATE TRIGGER contract_budget_scope_update_guard
+    BEFORE UPDATE OF company_id,contract_id ON contract_budgets
+    WHEN NOT EXISTS (
+      SELECT 1 FROM contracts c
+      WHERE c.id=NEW.contract_id AND c.company_id=NEW.company_id)
+    BEGIN SELECT RAISE(ABORT,'budget contract scope mismatch'); END''',
+  r'''CREATE TRIGGER contract_budget_transition_fields_guard
+    BEFORE UPDATE OF status ON contract_budgets
+    WHEN NEW.status != OLD.status AND (
+         NEW.company_id != OLD.company_id
+      OR NEW.contract_id != OLD.contract_id
+      OR NEW.category_code != OLD.category_code
+      OR NEW.title != OLD.title
+      OR NEW.budget_rial != OLD.budget_rial
+      OR NEW.period_start != OLD.period_start
+      OR NEW.period_end != OLD.period_end
+      OR COALESCE(NEW.note,'') != COALESCE(OLD.note,''))
+    BEGIN SELECT RAISE(ABORT,'budget fields cannot change during status transition'); END''',
   r'''CREATE TRIGGER contract_budget_status_guard
     BEFORE UPDATE OF status ON contract_budgets
     WHEN NOT ((OLD.status='DRAFT' AND NEW.status IN ('APPROVED','CANCELLED'))
