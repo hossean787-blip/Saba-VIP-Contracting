@@ -104,6 +104,20 @@ class BudgetV14Tests(unittest.TestCase):
             "WHERE budget_id=? ORDER BY id", (budget_id,)).fetchall()
         self.assertEqual(events, [('CREATED',), ('APPROVED',), ('CLOSED',)])
 
+    def test_draft_scope_and_status_transition_fields_are_guarded(self):
+        budget_id = self.create_budget()
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute(
+                "UPDATE contract_budgets SET company_id=2 WHERE id=?",
+                (budget_id,))
+        self.db.rollback()
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute(
+                "UPDATE contract_budgets SET status='APPROVED',"
+                "approved_at='2026-11-30',budget_rial=2000000 WHERE id=?",
+                (budget_id,))
+        self.db.rollback()
+
     def test_invalid_state_transition_and_history_mutation_are_rejected(self):
         budget_id = self.create_budget()
         with self.assertRaises(sqlite3.IntegrityError):
