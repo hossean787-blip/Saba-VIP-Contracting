@@ -50,6 +50,21 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: flutter test --disable-dds integration_test/app_smoke_test.dart -d emulator-5554 --reporter expanded
+      - name: Build phone-compatible ARM APK
+        run: flutter build apk --debug --target-platform android-arm64,android-arm
+      - name: Verify phone APK includes ARM Flutter runtimes
+        run: |
+          python3 - <<'PY'
+          import zipfile
+          apk = 'build/app/outputs/flutter-apk/app-debug.apk'
+          with zipfile.ZipFile(apk) as archive:
+              names = set(archive.namelist())
+          required = {'lib/arm64-v8a/libflutter.so', 'lib/armeabi-v7a/libflutter.so'}
+          missing = sorted(required - names)
+          if missing:
+              raise SystemExit('Missing phone runtimes: ' + ', '.join(missing))
+          print('PASS: ARM64 and ARMv7 Flutter runtimes are packaged.')
+          PY
       - name: Upload installable debug APK
         if: always()
         uses: actions/upload-artifact@v4
