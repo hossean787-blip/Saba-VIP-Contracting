@@ -4,6 +4,7 @@ import '../core/format.dart';
 import '../core/theme.dart';
 import '../data/enterprise_store.dart';
 import '../data/offline_store.dart';
+import 'budget_tab.dart';
 import '../enterprise/enterprise_model.dart';
 import '../inventory/inventory_model.dart';
 import '../widgets/date_field.dart';
@@ -123,7 +124,7 @@ class _EnterpriseCenterScreenState extends State<EnterpriseCenterScreen> {
 
   @override
   Widget build(BuildContext context) => DefaultTabController(
-        length: 7,
+        length: 8,
         child: Scaffold(
           appBar: AppBar(
             title: const Text(productNameFa),
@@ -135,6 +136,7 @@ class _EnterpriseCenterScreenState extends State<EnterpriseCenterScreen> {
               Tab(text: 'ناوگان'),
               Tab(text: 'ارزی'),
               Tab(text: 'تأییدها'),
+              Tab(text: 'بودجه'),
             ]),
           ),
           body: FutureBuilder<_EnterpriseData>(
@@ -160,6 +162,11 @@ class _EnterpriseCenterScreenState extends State<EnterpriseCenterScreen> {
                 _fleetTab(data),
                 _fxTab(data),
                 _approvalsTab(data),
+                BudgetTab(
+                  store: widget.store,
+                  company: widget.company,
+                  contracts: data.contracts,
+                ),
               ]);
             },
           ),
