@@ -22,6 +22,8 @@ jobs:
         with:
           channel: stable
           cache: true
+      - name: Prepare licensed PDF font asset
+        run: bash tool/prepare_fonts.sh
       - name: Install Flutter dependencies
         run: flutter pub get
       - name: Install portal server dependencies
