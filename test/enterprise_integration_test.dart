@@ -43,7 +43,7 @@ void main() {
         ),
       );
 
-  test('v13 migration preserves data and all enterprise tables exist',
+  test('v14 migration preserves data and all enterprise tables exist',
       () async {
     final version = await store.db.rawQuery('PRAGMA user_version');
     expect(version.first['user_version'], 14);

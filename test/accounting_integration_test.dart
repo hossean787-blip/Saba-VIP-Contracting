@@ -45,7 +45,7 @@ void main() {
     await temp.delete(recursive: true);
   });
 
-  test('seed upgrades to v13 and automatic ledger is balanced', () async {
+  test('seed upgrades to v14 and automatic ledger is balanced', () async {
     final version = await store.db.rawQuery('PRAGMA user_version');
     expect(version.first['user_version'], 14);
 
