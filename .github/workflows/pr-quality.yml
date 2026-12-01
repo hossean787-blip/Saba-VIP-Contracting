@@ -36,6 +36,8 @@ jobs:
           cache: true
       - name: Prepare project scaffold and fonts
         run: bash tool/bootstrap_android.sh
+      - name: Verify licensed PDF font asset
+        run: bash tool/prepare_fonts.sh
       - name: Install portal server dependencies
         working-directory: server
         run: dart pub get
