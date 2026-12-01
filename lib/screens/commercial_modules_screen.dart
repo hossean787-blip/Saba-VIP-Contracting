@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/format.dart';
 import '../core/theme.dart';
 import '../modules/commercial_modules.dart';
+import '../modules/hse_store.dart';
 import '../widgets/ui.dart';
 
 class CommercialModulesScreen extends StatefulWidget {
@@ -15,9 +16,11 @@ class CommercialModulesScreen extends StatefulWidget {
 
 class _CommercialModulesScreenState extends State<CommercialModulesScreen> {
   final _store = CommercialModuleStore();
+  final _hseStore = HseStore();
   List<SalesInvoice> _invoices = <SalesInvoice>[];
   List<PayrollRecord> _payroll = <PayrollRecord>[];
   List<FixedAsset> _assets = <FixedAsset>[];
+  List<HseIncident> _incidents = <HseIncident>[];
 
   @override
   void initState() {
@@ -29,11 +32,13 @@ class _CommercialModulesScreenState extends State<CommercialModulesScreen> {
     final invoices = await _store.loadInvoices();
     final payroll = await _store.loadPayroll();
     final assets = await _store.loadAssets();
+    final incidents = await _hseStore.load();
     if (!mounted) return;
     setState(() {
       _invoices = invoices;
       _payroll = payroll;
       _assets = assets;
+      _incidents = incidents;
     });
   }
 
@@ -85,6 +90,21 @@ class _CommercialModulesScreenState extends State<CommercialModulesScreen> {
     await _load();
   }
 
+  Future<void> _addIncident() async {
+    final desc = await _askText('شرح حادثه', 'شرح');
+    if (desc == null || desc.trim().isEmpty) return;
+    final next = _incidents.isEmpty ? 1 : _incidents.last.id + 1;
+    final item = HseIncident(
+      id: next,
+      date: DateTime.now().toIso8601String().substring(0, 10),
+      type: 'INCIDENT',
+      severity: 'MEDIUM',
+      description: desc.trim(),
+    );
+    await _hseStore.add(item);
+    await _load();
+  }
+
   Future<String?> _askText(String title, String hint) {
     final controller = TextEditingController();
     return showDialog<String>(
@@ -114,10 +134,37 @@ class _CommercialModulesScreenState extends State<CommercialModulesScreen> {
     return int.tryParse(text.replaceAll(',', '').trim());
   }
 
+  Widget _hseTab() {
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        SectionHeading('حوادث و ایمنی (HSE)',
+            trailing: IconButton(
+                onPressed: _addIncident, icon: const Icon(Icons.add))),
+        const SizedBox(height: 8),
+        if (_incidents.isEmpty)
+          const EmptyView(
+              title: 'حادثه‌ای ثبت نشده',
+              subtitle: 'اولین گزارش HSE را ثبت کنید.',
+              icon: Icons.health_and_safety_outlined)
+        else
+          ..._incidents.map((item) => Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: VipCard(
+                  child: ListTile(
+                    title: Text(item.description),
+                    subtitle: Text('${item.date} — ${item.severity}'),
+                  ),
+                ),
+              )),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
-      length: 3,
+      length: 4,
       child: Scaffold(
         appBar: AppBar(
           title: const Text('فروش، حقوق و دارایی'),
@@ -125,12 +172,14 @@ class _CommercialModulesScreenState extends State<CommercialModulesScreen> {
             Tab(text: 'فاکتور فروش'),
             Tab(text: 'حقوق'),
             Tab(text: 'دارایی ثابت'),
+            Tab(text: 'HSE'),
           ]),
         ),
         body: TabBarView(children: [
           _invoiceTab(),
           _payrollTab(),
           _assetTab(),
+          _hseTab(),
         ]),
       ),
     );

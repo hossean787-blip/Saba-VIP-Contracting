@@ -373,6 +373,130 @@ extension InventoryStore on OfflineStore {
     });
   }
 
+  /// Transfer stock between two warehouses of the same company. Creates an
+  /// immutable OUT movement at the source and an IN movement at the destination.
+  Future<List<int>> transferStock(
+    int companyId,
+    int contractId, {
+    required int fromWarehouseId,
+    required int toWarehouseId,
+    required int itemId,
+    required int quantityMilli,
+    required String date,
+    String memo = '',
+  }) async {
+    if (quantityMilli <= 0) {
+      throw ArgumentError('مقدار جابجایی باید مثبت باشد.');
+    }
+    if (!RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(date.trim())) {
+      throw ArgumentError('تاریخ جابجایی معتبر نیست.');
+    }
+    if (fromWarehouseId == toWarehouseId) {
+      throw ArgumentError('انبار مبدأ و مقصد یکسان نمی‌تواند باشد.');
+    }
+    return db.transaction((txn) async {
+      final scope = await txn.rawQuery('''
+        SELECT 1 FROM contracts c
+        JOIN warehouses w1 ON w1.id=? AND w1.company_id=c.company_id
+        JOIN warehouses w2 ON w2.id=? AND w2.company_id=c.company_id
+        JOIN inventory_items i ON i.id=? AND i.company_id=c.company_id
+        WHERE c.id=? AND c.company_id=? LIMIT 1
+      ''', [fromWarehouseId, toWarehouseId, itemId, contractId, companyId]);
+      if (scope.isEmpty) {
+        throw ArgumentError('انبار، کالا یا قرارداد در این شرکت پیدا نشد.');
+      }
+      final rows = await txn.rawQuery('''
+        SELECT COALESCE(SUM(CASE WHEN direction='IN' THEN quantity_milli
+                                 ELSE -quantity_milli END),0) AS balance
+        FROM stock_movements WHERE item_id=? AND warehouse_id=?
+      ''', [itemId, fromWarehouseId]);
+      if ((rows.first['balance'] as int) < quantityMilli) {
+        throw ArgumentError('موجودی انبار مبدأ برای این جابجایی کافی نیست.');
+      }
+      final outId = await txn.insert('stock_movements', {
+        'company_id': companyId,
+        'contract_id': contractId,
+        'warehouse_id': fromWarehouseId,
+        'item_id': itemId,
+        'movement_date': date.trim(),
+        'direction': 'OUT',
+        'quantity_milli': quantityMilli,
+        'unit_cost_rial': 0,
+        'counterparty': 'TRANSFER',
+        'reference_no': 'TRF-$date',
+        'memo': memo.trim().isEmpty ? 'حواله بین انبارها' : memo.trim(),
+      });
+      final inId = await txn.insert('stock_movements', {
+        'company_id': companyId,
+        'contract_id': contractId,
+        'warehouse_id': toWarehouseId,
+        'item_id': itemId,
+        'movement_date': date.trim(),
+        'direction': 'IN',
+        'quantity_milli': quantityMilli,
+        'unit_cost_rial': 0,
+        'counterparty': 'TRANSFER',
+        'reference_no': 'TRF-$date',
+        'memo': memo.trim().isEmpty ? 'حواله بین انبارها' : memo.trim(),
+      });
+      return [outId, inId];
+    });
+  }
+
+  /// Return a received purchase order: creates OUT movements for every line.
+  Future<int> returnPurchaseOrder(
+    int companyId,
+    int orderId, {
+    required String date,
+    String memo = '',
+  }) async {
+    if (!RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(date.trim())) {
+      throw ArgumentError('تاریخ برگشت معتبر نیست.');
+    }
+    return db.transaction((txn) async {
+      final orders = await txn.query('purchase_orders',
+          where: 'id=? AND company_id=?', whereArgs: [orderId, companyId]);
+      if (orders.isEmpty) throw StateError('سفارش خرید پیدا نشد.');
+      final order = orders.single;
+      if (order['status'] != 'RECEIVED') {
+        throw StateError('فقط سفارش دریافت‌شده قابل برگشت است.');
+      }
+      final lineRows = await txn.rawQuery('''
+        SELECT l.item_id, l.quantity_milli, o.warehouse_id, o.contract_id,
+          i.name AS item_name
+        FROM purchase_order_lines l
+        JOIN purchase_orders o ON o.id=l.order_id
+        JOIN inventory_items i ON i.id=l.item_id
+        WHERE l.order_id=? ORDER BY l.id
+      ''', [orderId]);
+      if (lineRows.isEmpty) throw StateError('ردیف کالای سفارش موجود نیست.');
+      final contractId = order['contract_id'] as int;
+      final warehouseId = order['warehouse_id'] as int;
+      final orderNo = order['order_no'].toString();
+      var count = 0;
+      for (final row in lineRows) {
+        await txn.insert('stock_movements', {
+          'company_id': companyId,
+          'contract_id': contractId,
+          'warehouse_id': warehouseId,
+          'item_id': row['item_id'],
+          'purchase_order_id': orderId,
+          'movement_date': date.trim(),
+          'direction': 'OUT',
+          'quantity_milli': row['quantity_milli'],
+          'unit_cost_rial': 0,
+          'counterparty': order['supplier_name'],
+          'reference_no': orderNo,
+          'memo': memo.trim().isEmpty
+              ? 'برگشت سفارش خرید $orderNo'
+              : memo.trim(),
+        });
+        count++;
+      }
+      return count;
+    });
+  }
+
   Future<InventorySnapshot> inventorySnapshot(int companyId) async {
     final itemRows = await db.rawQuery('''
       SELECT i.*, COALESCE((
