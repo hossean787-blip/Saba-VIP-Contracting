@@ -22,6 +22,4 @@ Future<void> main() async {
   if (verifyToken(secret, expired) != null) {
     throw StateError('Expired token was accepted.');
   }
-
-  print('Portal security smoke tests passed.');
 }
