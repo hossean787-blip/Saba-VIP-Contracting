@@ -15,12 +15,12 @@
       "command": "flutter analyze"
     },
     "flutter_test": {
-      "passed": 132,
+      "passed": 135,
       "failed": 0,
       "command": "flutter test"
     },
     "python_sqlite_tests": {
-      "passed": 167,
+      "passed": 170,
       "failed": 0,
       "command": "python3 -m unittest discover -s tests_python -p 'test_*.py'"
     },
@@ -31,7 +31,7 @@
     },
     "database_migration": {
       "from": 12,
-      "to": 13,
+      "to": 14,
       "additive": true,
       "preserves_existing_rows": true,
       "tested": true

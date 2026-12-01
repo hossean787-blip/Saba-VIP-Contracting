@@ -7,16 +7,20 @@ flutter analyze
   No issues found.
 
 flutter test
-  132 tests passed, 0 failed.
+  135 tests passed, 0 failed.
 
 python3 -m unittest discover -s tests_python -p 'test_*.py'
-  167 tests passed, 0 failed.
+  170 tests passed, 0 failed.
 
 python3 tool/specialist_checks.py --output dist/SPECIALIST_QA.json
   Passed 9/9 offline specialist QA gates.
 
 New in this run:
-- SQLite v13 migration and enterprise tables.
+- SQLite v14 migration and portal/field tables.
+- Scenario 7: portal user with explicit contract grant; cross-contract access is blocked;
+  documents, settlement requests, messages and notifications are stored.
+- Scenario 10: offline field report and material request use client idempotency keys;
+  repeated sync does not duplicate rows.
 - Scenario 1: tender submitted, won and converted to a real contract with bid amount.
 - Scenario 3: CRM client, interaction, follow-up and opportunity converted to contract.
 - Scenario 4: legal claim linked to contract, document BLOB with SHA-256 and status change.
@@ -26,10 +30,10 @@ New in this run:
 - Scenario 8: out-of-order approval step rejected; final approval sets statement APPROVED
   and SQLite blocks later amount changes/deletion.
 - Scenario 9: FX rate, foreign-currency contract and gain/loss arithmetic.
-- SQLite v13 trigger tests for tender transition/lock, risk score, fleet scope,
-  approval order, statement lock, FX uniqueness and document scope/size.
+- SQLite v14 trigger tests for portal grant scope, field report scope/idempotency
+  and sync queue uniqueness.
 
 Not executed here:
 - Android SDK/APK build, release signing and real-device install/upgrade.
-- Physical-device enterprise screens and encrypted backup restore.
-- Scenarios 2 (AI), 7 (portal) and 10 (field sync): their infrastructure does not exist yet.
+- Physical-device portal/field screens and encrypted backup restore.
+- Scenario 2 (AI): requires a model service and key.

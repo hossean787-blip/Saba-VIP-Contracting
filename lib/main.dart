@@ -19,6 +19,8 @@ import 'screens/accounting_screen.dart';
 import 'screens/finance_screen.dart';
 import 'screens/inventory_screen.dart';
 import 'screens/enterprise_center_screen.dart';
+import 'screens/portal_field_screen.dart';
+import 'screens/commercial_modules_screen.dart';
 import 'finance/finance_kind.dart';
 import 'widgets/ui.dart';
 
@@ -230,6 +232,32 @@ class _AppShellState extends State<AppShell> {
                   MaterialPageRoute(
                       builder: (_) => EnterpriseCenterScreen(
                           store: widget.store, company: c)))),
+          IconButton(
+              tooltip: 'پرتال کارفرما و کارگاه',
+              icon: const Icon(Icons.engineering_outlined),
+              onPressed: () {
+                final contract = selectedContractId;
+                if (contract == null) {
+                  showFeedback(context,
+                      'برای پرتال و کارگاه، ابتدا قرارداد فعال را انتخاب کنید.',
+                      error: true);
+                  return;
+                }
+                Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                        builder: (_) => PortalFieldScreen(
+                              store: widget.store,
+                              company: c,
+                              contractId: contract)));
+              }),
+          IconButton(
+              tooltip: 'فروش، حقوق و دارایی',
+              icon: const Icon(Icons.sell_outlined),
+              onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) => const CommercialModulesScreen()))),
           IconButton(
               tooltip: 'انبار، موجودی و خرید',
               icon: const Icon(Icons.inventory_2_outlined),

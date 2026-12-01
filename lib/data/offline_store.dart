@@ -21,6 +21,7 @@ import 'accounting_migration.dart';
 import 'payment_migration.dart';
 import 'inventory_migration.dart';
 import 'enterprise_migration.dart';
+import 'portal_field_migration.dart';
 import '../finance/payment_method.dart';
 
 class ContractDraft {
@@ -51,7 +52,7 @@ class OfflineStore {
   Database db;
   final String databasePath;
   bool _maintenance = false;
-  static const databaseVersion = 13;
+  static const databaseVersion = 14;
 
   /// Test-only entry point that opens an existing SQLite file with the same
   /// validated migrations as production, without Android path_provider.
@@ -112,6 +113,7 @@ class OfflineStore {
         await upgradePaymentDatabase(db, oldVersion, newVersion);
         await upgradeInventoryDatabase(db, oldVersion, newVersion);
         await upgradeEnterpriseDatabase(db, oldVersion, newVersion);
+        await upgradePortalFieldDatabase(db, oldVersion, newVersion);
       },
       onConfigure: (d) async => d.execute('PRAGMA foreign_keys=ON'),
     );
@@ -289,6 +291,18 @@ class OfflineStore {
           .toSet()
           .contains('payment_method')) {
         throw StateError('فیلد روش پرداخت در پایگاه داده موجود نیست.');
+      }
+    }
+    if (actual >= 14) {
+      if (!tables.containsAll({
+        'portal_users', 'portal_user_contracts', 'portal_sessions',
+        'portal_documents', 'portal_requests', 'portal_messages',
+        'portal_notifications', 'field_reports', 'field_report_photos',
+        'field_attendance', 'field_material_requests', 'field_defects',
+        'field_obstacles', 'field_incidents', 'field_minutes',
+        'field_sync_queue'
+      })) {
+        throw StateError('ساختار پرتال و کارگاه در پایگاه داده موجود نیست.');
       }
     }
     if (actual >= 13) {

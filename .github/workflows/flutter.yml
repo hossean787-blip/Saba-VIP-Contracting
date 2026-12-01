@@ -1,0 +1,25 @@
+name: Flutter CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - name: Install dependencies
+        run: flutter pub get
+      - name: Analyze
+        run: flutter analyze
+      - name: Flutter tests
+        run: flutter test
+      - name: SQLite/Python tests
+        run: python3 -m unittest discover -s tests_python -p 'test_*.py'
+      - name: Specialist checks
+        run: python3 tool/specialist_checks.py --output dist/SPECIALIST_QA.json

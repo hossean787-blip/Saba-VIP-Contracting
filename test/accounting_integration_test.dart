@@ -47,7 +47,7 @@ void main() {
 
   test('seed upgrades to v13 and automatic ledger is balanced', () async {
     final version = await store.db.rawQuery('PRAGMA user_version');
-    expect(version.first['user_version'], 13);
+    expect(version.first['user_version'], 14);
 
     final expenseId = await store.addExpenseWithPayment(
       contractId,
