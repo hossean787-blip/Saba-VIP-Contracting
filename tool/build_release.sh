@@ -9,6 +9,9 @@ echo "Running portal server quality gates..."
   dart run tool/smoke_test.dart
 )
 
+echo "Preparing licensed PDF font asset..."
+bash tool/prepare_fonts.sh
+
 echo "Running Flutter quality gates before release..."
 flutter pub get
 flutter analyze
