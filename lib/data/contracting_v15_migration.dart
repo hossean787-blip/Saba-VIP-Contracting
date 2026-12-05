@@ -1,5 +1,8 @@
 import 'package:sqflite/sqflite.dart';
 
+import 'budget_migration.dart';
+import 'portal_field_migration.dart';
+
 /// v14 -> v15: insurance / social-security clearance, contract closeout,
 /// retentions, final statements, payroll and database-backed HSE records.
 ///
@@ -328,7 +331,28 @@ const contractingV15Sql = <String>[
 Future<void> upgradeContractingV15Database(
     Database db, int oldVersion, int newVersion) async {
   if (oldVersion < 15 && newVersion >= 15) {
+    // v14 has two independently released feature sets in this repository:
+    // portal/field and budget control. A user may have only one of them, so
+    // repair the missing set before creating v15 tables.
+    await _ensureV14FeatureTables(db);
     for (final sql in contractingV15Sql) {
+      await db.execute(sql);
+    }
+  }
+}
+
+Future<void> _ensureV14FeatureTables(Database db) async {
+  final portal = await db.rawQuery(
+      "SELECT name FROM sqlite_master WHERE type='table' AND name='portal_users'");
+  if (portal.isEmpty) {
+    for (final sql in portalFieldV14Sql) {
+      await db.execute(sql);
+    }
+  }
+  final budget = await db.rawQuery(
+      "SELECT name FROM sqlite_master WHERE type='table' AND name='contract_budgets'");
+  if (budget.isEmpty) {
+    for (final sql in budgetV14Sql) {
       await db.execute(sql);
     }
   }

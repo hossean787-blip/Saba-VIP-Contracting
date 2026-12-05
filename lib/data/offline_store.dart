@@ -21,6 +21,7 @@ import 'accounting_migration.dart';
 import 'payment_migration.dart';
 import 'inventory_migration.dart';
 import 'enterprise_migration.dart';
+import 'budget_migration.dart';
 import 'portal_field_migration.dart';
 import 'contracting_v15_migration.dart';
 import '../finance/payment_method.dart';
@@ -115,6 +116,7 @@ class OfflineStore {
         await upgradeInventoryDatabase(db, oldVersion, newVersion);
         await upgradeEnterpriseDatabase(db, oldVersion, newVersion);
         await upgradePortalFieldDatabase(db, oldVersion, newVersion);
+        await upgradeBudgetDatabase(db, oldVersion, newVersion);
         await upgradeContractingV15Database(db, oldVersion, newVersion);
       },
       onConfigure: (d) async => d.execute('PRAGMA foreign_keys=ON'),
@@ -315,6 +317,24 @@ class OfflineStore {
         'field_sync_queue'
       })) {
         throw StateError('ساختار پرتال و کارگاه در پایگاه داده موجود نیست.');
+      }
+      if (!tables.containsAll({'contract_budgets', 'contract_budget_events'})) {
+        throw StateError(
+            'ساختار بودجه و کنترل انحراف در پایگاه داده موجود نیست.');
+      }
+      final budgetColumns =
+          await candidate.rawQuery('PRAGMA table_info(contract_budgets)');
+      if (!budgetColumns.map((row) => row['name']).toSet().containsAll({
+        'company_id',
+        'contract_id',
+        'category_code',
+        'budget_rial',
+        'period_start',
+        'period_end',
+        'status',
+        'approved_at'
+      })) {
+        throw StateError('فیلدهای بودجه پروژه ناقص است.');
       }
     }
     if (actual >= 13) {

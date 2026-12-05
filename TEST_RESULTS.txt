@@ -7,10 +7,10 @@ flutter analyze
   No issues found.
 
 flutter test
-  140 tests passed, 0 failed.
+  146 tests passed, 0 failed.
 
 python3 -m unittest discover -s tests_python -p 'test_*.py'
-  170 tests passed, 0 failed.
+  177 tests passed, 0 failed.
 
 python3 tool/specialist_checks.py --output dist/SPECIALIST_QA.json
   Passed 9/9 offline specialist QA gates.

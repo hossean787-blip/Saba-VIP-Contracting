@@ -22,8 +22,8 @@
 ## آزمون‌ها
 
 - `flutter analyze`: بدون ایراد
-- `flutter test`: ۱۴۰/۱۴۰
-- `python3 -m unittest discover -s tests_python`: ۱۷۰/۱۷۰
+- `flutter test`: ۱۴۶/۱۴۶
+- `python3 -m unittest discover -s tests_python`: ۱۷۷/۱۷۷
 - `tool/specialist_checks.py`: ۹/۹
 
 ## وابستگی خارجی / باقی‌مانده

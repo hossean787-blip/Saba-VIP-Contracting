@@ -1,10 +1,10 @@
 {
   "project": "Soora Contracting (standalone)",
   "display_name_fa": "پیمانکاری سورا",
-  "release": "2.2.0",
-  "build": 18,
+  "release": "2.3.0",
+  "build": 19,
   "verified_at": "2026-11-30",
-  "verified_in": "local Linux cloud workspace",
+  "verified_in": "GitHub Actions Linux runner",
   "toolchain": {
     "flutter": "3.50.1 stable",
     "python": "3.x"
@@ -12,29 +12,34 @@
   "verified": {
     "flutter_analyze": {
       "passed": true,
-      "command": "flutter analyze"
+      "command": "flutter analyze",
+      "run_id": 46357037349
     },
     "flutter_test": {
-      "passed": 135,
+      "passed": 138,
       "failed": 0,
-      "command": "flutter test"
+      "command": "flutter test",
+      "run_id": 46357037349
     },
     "python_sqlite_tests": {
-      "passed": 170,
+      "passed": 174,
       "failed": 0,
-      "command": "python3 -m unittest discover -s tests_python -p 'test_*.py'"
+      "command": "python3 -m unittest discover -s tests_python -p 'test_*.py'",
+      "run_id": 46357037349
     },
     "deterministic_specialist_gates": {
       "passed": 9,
       "failed": 0,
-      "report": "dist/SPECIALIST_QA.json"
+      "report": "dist/SPECIALIST_QA.json",
+      "run_id": 46357037349
     },
     "database_migration": {
-      "from": 12,
+      "from": 13,
       "to": 14,
       "additive": true,
       "preserves_existing_rows": true,
-      "tested": true
+      "tested": true,
+      "run_id": 46357037349
     }
   },
   "new_in_2_2_0": [
@@ -89,7 +94,7 @@
     "HSE incidents, inspections and corrective actions",
     "correspondence archive, approval workflow and document versioning",
     "multi-user RBAC, multi-company tenancy, API and multi-device sync",
-    "fiscal period closing, budgeting and budget variance",
+    "fiscal period closing",
     "automatic statutory tax/insurance/index engine with effective-dated rules"
   ],
   "previous_ci_evidence": {
@@ -101,8 +106,7 @@
     "real-device install and upgrade from an earlier release",
     "release APK signing and signature/package inspection",
     "encrypted backup restore on a physical device",
-    "warehouse and purchasing UI on a physical device",
-    "multi-device sync and multi-user approval workflow (not implemented)"
+    "Budget tab visual acceptance on a physical Android device"
   ],
   "blocking_release_requirements": [
     "real-device upgrade and acceptance test",
@@ -110,5 +114,26 @@
     "release signing with the permanent certificate",
     "publisher identity, legal privacy policy and support commitments",
     "internal SQLite and attachment at-rest encryption assessment"
+  ],
+  "pending_verification": [
+    "Android emulator first-run and finance-shell smoke workflow",
+    "Real-device install and upgrade from an earlier release",
+    "Encrypted backup restore on a physical device",
+    "Release APK signing and signature/package inspection",
+    "Publisher identity, legal privacy policy and support commitments",
+    "Internal SQLite and attachment at-rest encryption assessment"
+  ],
+  "verification_scope_note": "Version 2.3.0 source, migration, Flutter analysis, 138 Flutter tests, 174 Python/SQLite tests and all nine deterministic specialist gates passed in GitHub Actions run 46357037349. Android emulator smoke and physical-device/release requirements remain pending.",
+  "implemented_pending_verification": [
+    "Budget tab visual acceptance on a physical Android device"
+  ],
+  "new_in_2_3_0": [
+    "Contract-wide and expense-category project budgets with effective date ranges",
+    "Actual costs aggregated from accrued expense records and allocated payments shown separately",
+    "Budget lifecycle DRAFT to APPROVED to CLOSED, with draft cancellation",
+    "Approved budget fields and approval timestamp locked by SQLite triggers",
+    "Append-only budget event history and contract/company scope guards",
+    "Additive SQLite v13 to v14 migration and restore-time schema validation",
+    "Persian budget workspace integrated into the enterprise center"
   ]
 }
