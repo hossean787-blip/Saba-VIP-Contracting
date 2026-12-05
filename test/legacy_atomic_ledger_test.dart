@@ -5,8 +5,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'package:saba_vip_contracting/data/accounting_store.dart';
+import 'package:saba_vip_contracting/data/statement_deduction_store.dart';
 import 'package:saba_vip_contracting/data/erp_v16_store.dart';
 import 'package:saba_vip_contracting/data/offline_store.dart';
+import 'package:saba_vip_contracting/finance/deduction_model.dart';
 import 'package:saba_vip_contracting/finance/expense_catalog.dart';
 import 'package:saba_vip_contracting/finance/finance_kind.dart';
 import 'package:saba_vip_contracting/finance/receipt_catalog.dart';
@@ -301,6 +303,55 @@ void main() {
                 .query('expenses', where: 'id=?', whereArgs: [expenseId]))
             .length,
         1);
+  });
+
+  test('a legacy statement written outside the store still posts on change',
+      () async {
+    // Mirrors the Android integration test: a statement/receipt inserted with
+    // raw SQL, then amended through the deduction workflow.
+    final statementId = await store.db.insert('statements', {
+      'contract_id': contractId,
+      'statement_no': 'INT-001',
+      'statement_date': '2026-11-10',
+      'gross_rial': 1000000,
+      'vat_rial': 0,
+      'deductions_rial': 0,
+      'status': 'APPROVED',
+    });
+    final receiptId = await store.db.insert('receipts', {
+      'contract_id': contractId,
+      'receipt_date': '2026-11-11',
+      'amount_rial': 500000,
+      'category_code': 'statement_collection',
+      'detail_title': 'وصول کار تأییدشده',
+      'counterparty_name': 'کارفرمای آزمون',
+      'reference_no': 'BANK-001',
+      'payment_method': 'TRANSFER',
+    });
+    await store.db.insert('statement_receipt_allocations', {
+      'statement_id': statementId,
+      'receipt_id': receiptId,
+      'amount_rial': 400000,
+    });
+    await store.replaceStatementDeductions(
+      companyId: companyId,
+      contractId: contractId,
+      statementId: statementId,
+      lines: const [
+        DeductionLine(
+            kind: 'retention', amountRial: 100000, basisRef: 'بند ۱۰ پیمان'),
+        DeductionLine(
+            kind: 'insurance', amountRial: 200000, basisRef: 'نامه بیمه ۲۱'),
+      ],
+      reason: 'تفکیک مبالغ با مدارک پیمان',
+    );
+    final entry = await store.journalEntryForSource(
+        companyId, 'STATEMENT', statementId);
+    expect(entry, isNotNull);
+    final snapshot = await store.accountingSnapshot(companyId);
+    expect(snapshot.trialBalance.balanced, isTrue);
+    expect(snapshot.statements.revenueRial, 1000000);
+    expect(await store.db.rawQuery('PRAGMA foreign_key_check'), isEmpty);
   });
 
   test('repairing missing postings never duplicates existing entries',
