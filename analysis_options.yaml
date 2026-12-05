@@ -4,6 +4,8 @@ analyzer:
   exclude:
     - build/**
     - android/**
+    # Separate Dart package with its own analysis and tests (server/dart analyze).
+    - server/**
 linter:
   rules:
     - avoid_print
