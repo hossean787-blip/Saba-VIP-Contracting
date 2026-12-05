@@ -2,6 +2,7 @@ import 'package:sqflite/sqflite.dart';
 import '../finance/expense_catalog.dart';
 import '../finance/payment_method.dart';
 import '../inventory/inventory_model.dart';
+import 'gl_posting.dart';
 import 'offline_store.dart';
 
 class InventoryBalance {
@@ -341,6 +342,12 @@ extension InventoryStore on OfflineStore {
           'payment_id': paymentId,
           'amount_rial': paidRial,
         });
+      }
+      await GlPoster.postLegacyDocument(txn,
+          companyId: companyId, sourceType: 'EXPENSE', sourceId: expenseId);
+      if (paymentId != null) {
+        await GlPoster.postLegacyDocument(txn,
+            companyId: companyId, sourceType: 'PAYMENT', sourceId: paymentId);
       }
       for (final row in lineRows) {
         await txn.insert('stock_movements', {

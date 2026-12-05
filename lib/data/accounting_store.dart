@@ -320,15 +320,10 @@ extension AccountingStore on OfflineStore {
             final end = row['end_date'] as String;
             return date.compareTo(start) >= 0 && date.compareTo(end) <= 0;
           });
-      // Closed periods are immutable: their projections are neither deleted
-      // nor re-posted by a rebuild.
-      await txn.delete('journal_entries',
-          where: "company_id=? AND source_type IN "
-              "('EXPENSE','PAYMENT','RECEIPT','STATEMENT') AND NOT EXISTS ("
-              "SELECT 1 FROM fiscal_periods p WHERE p.company_id="
-              "journal_entries.company_id AND p.status='CLOSED' "
-              "AND journal_entries.entry_date BETWEEN p.start_date AND p.end_date)",
-          whereArgs: [companyId]);
+      // Existing entries are never deleted or rewritten: a revised document
+      // keeps its original, reversal and revision entries. Rebuild only fills
+      // in documents that have no journal entry yet (legacy data or repairs),
+      // which is why every posting carries an idempotency key.
       final maxRow = await txn.rawQuery(
           'SELECT COALESCE(MAX(entry_no),0) AS n FROM journal_entries '
           'WHERE company_id=?',
@@ -345,6 +340,12 @@ extension AccountingStore on OfflineStore {
         required List<({String code, int debit, int credit})> lines,
       }) async {
         if (inClosedPeriod(date)) return;
+        final existing = await txn.query('journal_entries',
+            columns: ['id'],
+            where: 'source_type=? AND source_id=?',
+            whereArgs: [sourceType, sourceId],
+            limit: 1);
+        if (existing.isNotEmpty) return;
         final effective =
             lines.where((line) => line.debit > 0 || line.credit > 0).toList();
         final debitTotal =
@@ -521,7 +522,9 @@ extension AccountingStore on OfflineStore {
         SELECT e.*, COALESCE((SELECT SUM(debit_rial) FROM journal_lines
           WHERE entry_id=e.id),0) AS debit_total,
           COALESCE((SELECT SUM(credit_rial) FROM journal_lines
-          WHERE entry_id=e.id),0) AS credit_total
+          WHERE entry_id=e.id),0) AS credit_total,
+          EXISTS (SELECT 1 FROM journal_entries r
+            WHERE r.reversal_of=e.id) AS is_reversed
         FROM journal_entries e
         WHERE e.company_id=? AND e.status='POSTED'
         ORDER BY e.entry_no
@@ -533,6 +536,10 @@ extension AccountingStore on OfflineStore {
         creditTotal += (row['credit_total'] as int?) ?? 0;
       }
       final operationalTypes = {
+        'EXPENSE',
+        'PAYMENT',
+        'RECEIPT',
+        'STATEMENT',
         'INSURANCE_CERTIFICATE',
         'PAYROLL',
         'RETENTION_RELEASE',
@@ -547,6 +554,9 @@ extension AccountingStore on OfflineStore {
       final orphanEntries = <GlPostingRecord>[
         for (final row in ledger)
           if (operationalTypes.contains(row['source_type']) &&
+              row['source_type'] != 'REVERSAL' &&
+              row['reversal_of'] == null &&
+              (row['is_reversed'] as int) == 0 &&
               !items.any((item) => item.postedEntryId == (row['id'] as int)))
             GlPostingRecord(
               id: row['id'] as int,

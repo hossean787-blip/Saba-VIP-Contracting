@@ -44,7 +44,7 @@ void main() {
 
   test('v15 migration preserves old data and creates budget tables', () async {
     final version = await store.db.rawQuery('PRAGMA user_version');
-    expect(version.single['user_version'], 16);
+    expect(version.single['user_version'], 17);
     final tables = (await store.db.rawQuery(
       "SELECT name FROM sqlite_master WHERE type='table'",
     ))

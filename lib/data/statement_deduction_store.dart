@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:sqflite/sqflite.dart';
 import '../finance/deduction_model.dart';
+import 'gl_posting.dart';
 import 'offline_store.dart';
 
 /// Persistent, contract-scoped and independently reviewable deduction ledger.
@@ -134,12 +135,21 @@ extension StatementDeductionStore on OfflineStore {
           'basis_ref': line.basisRef.trim(),
         });
       }
+      // Recognised revenue changes with the deduction total: reverse the old
+      // journal entry, update the document, then post the revised entry.
+      await reverseLegacyEntry(txn,
+          companyId: companyId,
+          sourceType: 'STATEMENT',
+          sourceId: statementId,
+          reason: normalized);
       final changed = await txn.update('statements', {
         'deductions_rial': total,
       }, where: 'id=? AND contract_id=?', whereArgs: [statementId, contractId]);
       if (changed != 1) {
         throw StateError('ذخیره جمع کسورات انجام نشد.');
       }
+      await GlPoster.postLegacyDocument(txn,
+          companyId: companyId, sourceType: 'STATEMENT', sourceId: statementId);
       await txn.insert('statement_deduction_audit', {
         'contract_id': contractId,
         'statement_id': statementId,

@@ -15,7 +15,10 @@ class EditStore extends Fake implements OfflineStore {
       {required int amountRial,
       required String date,
       required ExpenseDetail expenseDetail,
-      String? memo}) {
+      String? memo,
+      String? reason,
+      String? actor,
+      String? requestKey}) {
     expect(contractId, 7);
     expect(expenseId, 9);
     expect(expenseDetail.categoryCode, 'salary');
@@ -28,7 +31,10 @@ class EditStore extends Fake implements OfflineStore {
       {required int amountRial,
       required String date,
       required ReceiptDetail receiptDetail,
-      String? memo}) {
+      String? memo,
+      String? reason,
+      String? actor,
+      String? requestKey}) {
     expect(contractId, 7);
     expect(receiptId, 9);
     expect(receiptDetail.payerName, 'کارفرمای نمونه');
@@ -44,7 +50,10 @@ class EditStore extends Fake implements OfflineStore {
       required int vatRial,
       required int deductionsRial,
       required String status,
-      String description = ''}) {
+      String description = '',
+      String? reason,
+      String? actor,
+      String? requestKey}) {
     expect(contractId, 7);
     expect(statementId, 9);
     expect(number, '03');

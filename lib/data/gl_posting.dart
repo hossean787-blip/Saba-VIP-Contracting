@@ -150,9 +150,13 @@ class GlPoster {
         limit: 1);
     if (existing.isNotEmpty) return existing.first['id'] as int;
     if (sourceId != null) {
+      // A fully reversed entry is closed history; a revised document may post
+      // a new entry for the same source without duplicating an active one.
       final duplicate = await txn.query('journal_entries',
           columns: ['id'],
-          where: 'source_type=? AND source_id=?',
+          where: 'source_type=? AND source_id=? AND reversal_of IS NULL '
+              'AND NOT EXISTS (SELECT 1 FROM journal_entries r '
+              'WHERE r.reversal_of=journal_entries.id)',
           whereArgs: [sourceType, sourceId],
           limit: 1);
       if (duplicate.isNotEmpty) return duplicate.first['id'] as int;
@@ -328,6 +332,30 @@ class GlPoster {
       ));
     }
 
+    // Legacy documents may carry a revision chain, so existence is decided by
+    // an active (unreversed) entry for the source, not by one fixed key.
+    Future<void> addBySource({
+      required String sourceType,
+      required int sourceId,
+      required String description,
+    }) async {
+      final rows = await txn.query('journal_entries',
+          columns: ['id'],
+          where: 'company_id=? AND source_type=? AND source_id=? '
+              'AND reversal_of IS NULL AND NOT EXISTS '
+              '(SELECT 1 FROM journal_entries r '
+              'WHERE r.reversal_of=journal_entries.id)',
+          whereArgs: [companyId, sourceType, sourceId],
+          limit: 1);
+      items.add(GlReconciliationItem(
+        idempotencyKey: 'LEGACY-$sourceType-$sourceId',
+        sourceType: sourceType,
+        sourceId: sourceId,
+        description: description,
+        postedEntryId: rows.isEmpty ? null : rows.first['id'] as int,
+      ));
+    }
+
     final certificates = await txn.rawQuery('''
       SELECT id, certificate_no, debt_rial, paid_rial, issue_date
       FROM insurance_certificates
@@ -437,6 +465,59 @@ class GlPoster {
       );
     }
 
+    // The four original project documents are equally part of the ledger.
+    final expenses = await txn.rawQuery('''
+      SELECT e.id, e.category FROM expenses e
+      JOIN contracts c ON c.id=e.contract_id
+      WHERE c.company_id=? ORDER BY e.id
+    ''', [companyId]);
+    for (final row in expenses) {
+      await addBySource(
+        sourceType: 'EXPENSE',
+        sourceId: row['id'] as int,
+        description: 'شناسایی هزینه — ${row['category']}',
+      );
+    }
+
+    final payments = await txn.rawQuery('''
+      SELECT p.id FROM payments p
+      JOIN contracts c ON c.id=p.contract_id
+      WHERE c.company_id=? ORDER BY p.id
+    ''', [companyId]);
+    for (final row in payments) {
+      await addBySource(
+        sourceType: 'PAYMENT',
+        sourceId: row['id'] as int,
+        description: 'پرداخت شماره ${row['id']}',
+      );
+    }
+
+    final projectReceipts = await txn.rawQuery('''
+      SELECT r.id FROM receipts r
+      JOIN contracts c ON c.id=r.contract_id
+      WHERE c.company_id=? ORDER BY r.id
+    ''', [companyId]);
+    for (final row in projectReceipts) {
+      await addBySource(
+        sourceType: 'RECEIPT',
+        sourceId: row['id'] as int,
+        description: 'دریافت شماره ${row['id']}',
+      );
+    }
+
+    final statements = await txn.rawQuery('''
+      SELECT s.id, s.statement_no FROM statements s
+      JOIN contracts c ON c.id=s.contract_id
+      WHERE c.company_id=? AND s.status='APPROVED' ORDER BY s.id
+    ''', [companyId]);
+    for (final row in statements) {
+      await addBySource(
+        sourceType: 'STATEMENT',
+        sourceId: row['id'] as int,
+        description: 'صورت‌وضعیت ${row['statement_no']}',
+      );
+    }
+
     return items;
   }
 
@@ -455,9 +536,189 @@ class GlPoster {
     return created;
   }
 
+  /// Unique idempotency key for the next revision of a legacy document.
+  static Future<String> legacyRevisionKey(
+      DatabaseExecutor txn, String sourceType, int sourceId) async {
+    final rows = await txn.rawQuery(
+        'SELECT COUNT(*) AS c FROM journal_entries '
+        'WHERE source_type=? AND source_id=?',
+        [sourceType, sourceId]);
+    final count = rows.first['c'] as int;
+    return count == 0
+        ? 'LEGACY-$sourceType-$sourceId'
+        : 'LEGACY-$sourceType-$sourceId-R$count';
+  }
+
+  /// Post the current state of an original project document (expense, payment,
+  /// receipt or approved statement) inside the caller's transaction.
+  /// Returns null when the document has no monetary effect.
+  static Future<int?> postLegacyDocument(
+    DatabaseExecutor txn, {
+    required int companyId,
+    required String sourceType,
+    required int sourceId,
+  }) async {
+    switch (sourceType) {
+      case 'EXPENSE':
+        return _postLegacyExpense(txn, companyId, sourceId);
+      case 'PAYMENT':
+        return _postLegacyPayment(txn, companyId, sourceId);
+      case 'RECEIPT':
+        return _postLegacyReceipt(txn, companyId, sourceId);
+      case 'STATEMENT':
+        return _postLegacyStatement(txn, companyId, sourceId);
+      default:
+        throw GlPostingError('نوع سند عملیاتی $sourceType پشتیبانی نمی‌شود.');
+    }
+  }
+
+  static Future<int?> _postLegacyExpense(
+      DatabaseExecutor txn, int companyId, int expenseId) async {
+    final rows = await txn.rawQuery('''
+      SELECT e.id, e.contract_id, e.expense_date, e.amount_rial, e.category
+      FROM expenses e JOIN contracts c ON c.id=e.contract_id
+      WHERE e.id=? AND c.company_id=?
+    ''', [expenseId, companyId]);
+    if (rows.isEmpty) return null;
+    final row = rows.single;
+    final amount = row['amount_rial'] as int;
+    if (amount <= 0) return null;
+    final key = await legacyRevisionKey(txn, 'EXPENSE', expenseId);
+    return post(
+      txn,
+      companyId: companyId,
+      contractId: row['contract_id'] as int,
+      entryDate: row['expense_date'].toString(),
+      description: 'شناسایی هزینه — ${row['category']}',
+      sourceType: 'EXPENSE',
+      sourceId: expenseId,
+      idempotencyKey: key,
+      lines: [
+        GlLine('510101', debit: amount),
+        GlLine('210101', credit: amount),
+      ],
+    );
+  }
+
+  static Future<int?> _postLegacyPayment(
+      DatabaseExecutor txn, int companyId, int paymentId) async {
+    final rows = await txn.rawQuery('''
+      SELECT p.id, p.contract_id, p.payment_date, p.amount_rial,
+        p.payment_method,
+        COALESCE((SELECT SUM(a.amount_rial)
+          FROM expense_payment_allocations a
+          WHERE a.payment_id=p.id),0) AS allocated_rial
+      FROM payments p JOIN contracts c ON c.id=p.contract_id
+      WHERE p.id=? AND c.company_id=?
+    ''', [paymentId, companyId]);
+    if (rows.isEmpty) return null;
+    final row = rows.single;
+    final amount = row['amount_rial'] as int;
+    if (amount <= 0) return null;
+    final rawAllocated = row['allocated_rial'] as int;
+    final allocated = rawAllocated > amount ? amount : rawAllocated;
+    final advance = amount - allocated;
+    final key = await legacyRevisionKey(txn, 'PAYMENT', paymentId);
+    return post(
+      txn,
+      companyId: companyId,
+      contractId: row['contract_id'] as int,
+      entryDate: row['payment_date'].toString(),
+      description: advance == 0
+          ? 'تسویه بدهی تأمین‌کننده یا پیمانکار جزء'
+          : allocated == 0
+              ? 'پیش‌پرداخت مستقل به تأمین‌کننده'
+              : 'پرداخت تأمین‌کننده با بخشی پیش‌پرداخت',
+      sourceType: 'PAYMENT',
+      sourceId: paymentId,
+      idempotencyKey: key,
+      lines: [
+        if (allocated > 0) GlLine('210101', debit: allocated),
+        if (advance > 0) GlLine('115001', debit: advance),
+        GlLine(settlementAccount(row['payment_method']?.toString()),
+            credit: amount),
+      ],
+    );
+  }
+
+  static Future<int?> _postLegacyReceipt(
+      DatabaseExecutor txn, int companyId, int receiptId) async {
+    final rows = await txn.rawQuery('''
+      SELECT r.id, r.contract_id, r.receipt_date, r.amount_rial,
+        r.payment_method
+      FROM receipts r JOIN contracts c ON c.id=r.contract_id
+      WHERE r.id=? AND c.company_id=?
+    ''', [receiptId, companyId]);
+    if (rows.isEmpty) return null;
+    final row = rows.single;
+    final amount = row['amount_rial'] as int;
+    if (amount <= 0) return null;
+    final key = await legacyRevisionKey(txn, 'RECEIPT', receiptId);
+    return post(
+      txn,
+      companyId: companyId,
+      contractId: row['contract_id'] as int,
+      entryDate: row['receipt_date'].toString(),
+      description: 'دریافت وجه از کارفرما',
+      sourceType: 'RECEIPT',
+      sourceId: receiptId,
+      idempotencyKey: key,
+      lines: [
+        GlLine(settlementAccount(row['payment_method']?.toString()),
+            debit: amount),
+        GlLine('120101', credit: amount),
+      ],
+    );
+  }
+
+  static Future<int?> _postLegacyStatement(
+      DatabaseExecutor txn, int companyId, int statementId) async {
+    final rows = await txn.rawQuery('''
+      SELECT s.id, s.contract_id, s.statement_date, s.statement_no,
+        s.gross_rial, s.vat_rial, s.deductions_rial, s.status
+      FROM statements s JOIN contracts c ON c.id=s.contract_id
+      WHERE s.id=? AND c.company_id=?
+    ''', [statementId, companyId]);
+    if (rows.isEmpty) return null;
+    final row = rows.single;
+    if (row['status'] != 'APPROVED') return null;
+    final gross = row['gross_rial'] as int;
+    final vat = (row['vat_rial'] as int?) ?? 0;
+    final deductions = (row['deductions_rial'] as int?) ?? 0;
+    final net = gross + vat - deductions;
+    if (gross + vat <= 0) return null;
+    if (net < 0) throw GlPostingError('مانده صورت‌وضعیت منفی است.');
+    final key = await legacyRevisionKey(txn, 'STATEMENT', statementId);
+    return post(
+      txn,
+      companyId: companyId,
+      contractId: row['contract_id'] as int,
+      entryDate: row['statement_date'].toString(),
+      description: 'شناسایی درآمد صورت‌وضعیت ${row['statement_no']} (تأییدشده)',
+      sourceType: 'STATEMENT',
+      sourceId: statementId,
+      idempotencyKey: key,
+      lines: [
+        if (net > 0) GlLine('120101', debit: net),
+        if (deductions > 0) GlLine('130101', debit: deductions),
+        GlLine('410101', credit: gross),
+        if (vat > 0) GlLine('220101', credit: vat),
+      ],
+    );
+  }
+
   static Future<bool> _postOperational(DatabaseExecutor txn, int companyId,
       String sourceType, int sourceId, String key) async {
     switch (sourceType) {
+      case 'EXPENSE':
+      case 'PAYMENT':
+      case 'RECEIPT':
+      case 'STATEMENT':
+        return await postLegacyDocument(txn,
+                companyId: companyId,
+                sourceType: sourceType,
+                sourceId: sourceId) !=
+            null;
       case 'INSURANCE_CERTIFICATE':
         return postInsuranceCertificate(txn,
             companyId: companyId, certificateId: sourceId);

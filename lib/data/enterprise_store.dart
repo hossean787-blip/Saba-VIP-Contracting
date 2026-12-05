@@ -3,6 +3,7 @@ import 'package:cryptography/cryptography.dart';
 import 'package:sqflite/sqflite.dart';
 import '../enterprise/enterprise_model.dart';
 import '../finance/expense_catalog.dart';
+import 'gl_posting.dart';
 import 'offline_store.dart';
 
 const _currencySeed = <({String code, String name, int decimals})>[
@@ -572,6 +573,10 @@ extension EnterpriseStore on OfflineStore {
         'note': note?.trim(),
         'expense_id': expenseId,
       });
+      if (expenseId != null) {
+        await GlPoster.postLegacyDocument(txn,
+            companyId: companyId, sourceType: 'EXPENSE', sourceId: expenseId);
+      }
       return usageId;
     });
   }

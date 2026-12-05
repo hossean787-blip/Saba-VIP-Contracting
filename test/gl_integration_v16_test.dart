@@ -50,7 +50,7 @@ void main() {
 
   test('end-to-end financial events post traceable balanced entries', () async {
     final version = await store.db.rawQuery('PRAGMA user_version');
-    expect(version.first['user_version'], 16);
+    expect(version.first['user_version'], 17);
 
     // Recognised expense with a partial payment.
     await store.addExpenseWithPayment(
@@ -132,8 +132,8 @@ void main() {
     await store.approveFinalStatement(companyId, finalId, 'مدیر آزمون');
 
     final report = await store.reconcileLedger(companyId);
-    expect(report.totalOperationalRecords, 4);
-    expect(report.postedRecords, 4);
+    expect(report.totalOperationalRecords, 7);
+    expect(report.postedRecords, 7);
     expect(report.missing, isEmpty);
     expect(report.orphanEntries, isEmpty);
     expect(report.balanced, isTrue);

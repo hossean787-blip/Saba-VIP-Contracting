@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/services.dart';
@@ -25,6 +26,8 @@ import 'budget_migration.dart';
 import 'portal_field_migration.dart';
 import 'contracting_v15_migration.dart';
 import 'contracting_v16_migration.dart';
+import 'contracting_v17_migration.dart';
+import 'gl_posting.dart';
 import '../finance/payment_method.dart';
 
 class ContractDraft {
@@ -55,7 +58,7 @@ class OfflineStore {
   Database db;
   final String databasePath;
   bool _maintenance = false;
-  static const databaseVersion = 16;
+  static const databaseVersion = 17;
 
   /// Test-only entry point that opens an existing SQLite file with the same
   /// validated migrations as production, without Android path_provider.
@@ -120,6 +123,7 @@ class OfflineStore {
         await upgradeBudgetDatabase(db, oldVersion, newVersion);
         await upgradeContractingV15Database(db, oldVersion, newVersion);
         await upgradeContractingV16Database(db, oldVersion, newVersion);
+        await upgradeContractingV17Database(db, oldVersion, newVersion);
       },
       onConfigure: (d) async => d.execute('PRAGMA foreign_keys=ON'),
     );
@@ -503,6 +507,18 @@ class OfflineStore {
         throw StateError('فیلدهای صف همگام‌سازی ناقص است.');
       }
     }
+    if (actual >= 17) {
+      // Version 17 must allow a reversal chain while keeping one reversal per
+      // entry and at most one active entry per document.
+      final indexes =
+          await candidate.rawQuery('PRAGMA index_list(journal_entries)');
+      if (!indexes
+          .map((row) => row['name'])
+          .toSet()
+          .contains('idx_journal_entries_one_reversal')) {
+        throw StateError('ایندکس یکتای سند معکوس در پایگاه داده موجود نیست.');
+      }
+    }
   }
 
   /// Verify a decrypted candidate before making any changes. Preserve rollback
@@ -833,6 +849,135 @@ class OfflineStore {
     ''', [companyId, contractId]);
   }
 
+  // ---------------------------------------------------------------------------
+  // Atomic ledger bridge for the original project documents. Every write and
+  // its journal entry commit together; edits and deletes reverse the posted
+  // entry and keep the audit trail instead of rewriting history.
+  // ---------------------------------------------------------------------------
+
+  static String _today() => DateTime.now().toIso8601String().substring(0, 10);
+
+  Future<int> _companyForContract(DatabaseExecutor txn, int contractId) async {
+    final rows = await txn.query('contracts',
+        columns: ['company_id'],
+        where: 'id=?',
+        whereArgs: [contractId],
+        limit: 1);
+    if (rows.isEmpty) throw StateError('قرارداد پیدا نشد.');
+    return rows.single['company_id'] as int;
+  }
+
+  Future<Map<String, Object?>?> _activeLegacyEntry(DatabaseExecutor txn,
+      int companyId, String sourceType, int sourceId) async {
+    final rows = await txn.query('journal_entries',
+        columns: ['id', 'entry_date', 'entry_no'],
+        where: 'company_id=? AND source_type=? AND source_id=? AND '
+            'reversal_of IS NULL AND NOT EXISTS '
+            '(SELECT 1 FROM journal_entries r '
+            'WHERE r.reversal_of=journal_entries.id)',
+        whereArgs: [companyId, sourceType, sourceId],
+        limit: 1);
+    return rows.isEmpty ? null : rows.single;
+  }
+
+  Future<void> _rejectIfClosed(
+      DatabaseExecutor txn, int companyId, String date) async {
+    final closed = await txn.query('fiscal_periods',
+        columns: ['title'],
+        where: "company_id=? AND status='CLOSED' "
+            'AND ? BETWEEN start_date AND end_date',
+        whereArgs: [companyId, date.substring(0, 10)],
+        limit: 1);
+    if (closed.isNotEmpty) {
+      throw StateError(
+          'دوره مالی «${closed.single['title']}» بسته است؛ اصلاح آن مجاز نیست.');
+    }
+  }
+
+  /// Reverse the active journal entry of a document, if any, and return the
+  /// reversal entry id. Both the closed-period guard and the reversal run in
+  /// the caller's transaction, so a failed edit leaves nothing behind.
+  Future<int?> reverseLegacyEntry(
+    DatabaseExecutor txn, {
+    required int companyId,
+    required String sourceType,
+    required int sourceId,
+    required String reason,
+    String? actor,
+  }) async {
+    final entry =
+        await _activeLegacyEntry(txn, companyId, sourceType, sourceId);
+    if (entry == null) return null;
+    await _rejectIfClosed(txn, companyId, entry['entry_date'].toString());
+    return GlPoster.reverse(
+      txn,
+      companyId: companyId,
+      entryId: entry['id'] as int,
+      entryDate: _today(),
+      reason: reason,
+      approvedBy: actor,
+    );
+  }
+
+  Future<String> _auditFinancial(
+    DatabaseExecutor txn, {
+    required int companyId,
+    required String action,
+    required String entityType,
+    required int entityId,
+    required String reason,
+    Map<String, Object?>? before,
+    Map<String, Object?>? after,
+    String? actor,
+    String? requestKey,
+    List<int> reversalEntryIds = const [],
+    int? newEntryId,
+  }) async {
+    final detail = jsonEncode({
+      'reason': reason.trim(),
+      'actor': (actor ?? '').trim().isEmpty ? 'سیستم' : actor!.trim(),
+      'before': before,
+      'after': after,
+      if (requestKey != null && requestKey.trim().isNotEmpty)
+        'requestKey': requestKey.trim(),
+      if (reversalEntryIds.isNotEmpty) 'reversalEntryIds': reversalEntryIds,
+      if (newEntryId != null) 'newEntryId': newEntryId,
+    });
+    await txn.insert('audit_log', {
+      'company_id': companyId,
+      'action': action,
+      'entity_type': entityType,
+      'entity_id': entityId,
+      'detail': detail,
+    });
+    return detail;
+  }
+
+  /// A retried user request must not reverse twice. The accepted request key is
+  /// stored in the immutable audit trail and checked inside the transaction.
+  Future<bool> _alreadyApplied(DatabaseExecutor txn, int companyId,
+      String entityType, int entityId, String? requestKey) async {
+    final key = requestKey?.trim() ?? '';
+    if (key.isEmpty) return false;
+    if (!RegExp(r'^[A-Za-z0-9._:-]{3,120}$').hasMatch(key)) {
+      throw ArgumentError('شناسه درخواست معتبر نیست.');
+    }
+    final rows = await txn.query('audit_log',
+        columns: ['id'],
+        where: 'company_id=? AND entity_type=? AND entity_id=? AND '
+            'detail LIKE ?',
+        whereArgs: [companyId, entityType, entityId, '%"requestKey":"$key"%'],
+        limit: 1);
+    return rows.isNotEmpty;
+  }
+
+  Future<Map<String, Object?>?> _financialRow(
+      DatabaseExecutor txn, String table, int contractId, int id) async {
+    final rows = await txn.query(table,
+        where: 'id=? AND contract_id=?', whereArgs: [id, contractId], limit: 1);
+    return rows.isEmpty ? null : rows.single;
+  }
+
   /// Save accrued cost and optional real cash payment atomically.
   Future<int> addExpenseWithPayment(
     int contractId, {
@@ -853,6 +998,7 @@ class OfflineStore {
       if (methodProblem != null) throw ArgumentError(methodProblem);
     }
     return db.transaction((txn) async {
+      final companyId = await _companyForContract(txn, contractId);
       final expenseId = await txn.insert('expenses', {
         'contract_id': contractId,
         'expense_date': date,
@@ -863,8 +1009,9 @@ class OfflineStore {
         'amount_rial': amountRial,
         'memo': memo?.trim(),
       });
+      int? paymentId;
       if (paidRial > 0) {
-        final paymentId = await txn.insert('payments', {
+        paymentId = await txn.insert('payments', {
           'contract_id': contractId,
           'payment_date': date,
           'amount_rial': paidRial,
@@ -876,6 +1023,12 @@ class OfflineStore {
           'payment_id': paymentId,
           'amount_rial': paidRial,
         });
+      }
+      await GlPoster.postLegacyDocument(txn,
+          companyId: companyId, sourceType: 'EXPENSE', sourceId: expenseId);
+      if (paymentId != null) {
+        await GlPoster.postLegacyDocument(txn,
+            companyId: companyId, sourceType: 'PAYMENT', sourceId: paymentId);
       }
       return expenseId;
     });
@@ -919,6 +1072,10 @@ class OfflineStore {
         'payment_id': paymentId,
         'amount_rial': amountRial,
       });
+      await GlPoster.postLegacyDocument(txn,
+          companyId: await _companyForContract(txn, contractId),
+          sourceType: 'PAYMENT',
+          sourceId: paymentId);
       return paymentId;
     });
   }
@@ -932,16 +1089,24 @@ class OfflineStore {
     required String date,
     required ExpenseDetail expenseDetail,
     String? memo,
+    String? reason,
+    String? actor,
+    String? requestKey,
   }) async {
     if (amountRial <= 0) throw ArgumentError('مبلغ هزینه نامعتبر است');
     final error = expenseDetail.validate();
     if (error != null) throw ArgumentError(error);
+    final changeReason =
+        (reason ?? '').trim().isEmpty ? 'ویرایش سند هزینه' : reason!.trim();
     return db.transaction((txn) async {
-      final records = await txn.query('expenses',
-          columns: ['id'],
-          where: 'id=? AND contract_id=?',
-          whereArgs: [expenseId, contractId]);
-      if (records.isEmpty) throw StateError('هزینه در این قرارداد پیدا نشد.');
+      final companyId = await _companyForContract(txn, contractId);
+      if (await _alreadyApplied(
+          txn, companyId, 'expenses', expenseId, requestKey)) {
+        return 1;
+      }
+      final before =
+          await _financialRow(txn, 'expenses', contractId, expenseId);
+      if (before == null) throw StateError('هزینه در این قرارداد پیدا نشد.');
       final rows = await txn.rawQuery(
           'SELECT COALESCE(SUM(amount_rial),0) AS paid FROM expense_payment_allocations WHERE expense_id=?',
           [expenseId]);
@@ -950,7 +1115,13 @@ class OfflineStore {
         throw ArgumentError(
             'مبلغ هزینه نمی‌تواند کمتر از پرداخت‌های ثبت‌شده باشد.');
       }
-      return txn.update(
+      final reversalId = await reverseLegacyEntry(txn,
+          companyId: companyId,
+          sourceType: 'EXPENSE',
+          sourceId: expenseId,
+          reason: changeReason,
+          actor: actor);
+      final count = await txn.update(
           'expenses',
           {
             'expense_date': date,
@@ -963,6 +1134,21 @@ class OfflineStore {
           },
           where: 'id=? AND contract_id=?',
           whereArgs: [expenseId, contractId]);
+      final newEntryId = await GlPoster.postLegacyDocument(txn,
+          companyId: companyId, sourceType: 'EXPENSE', sourceId: expenseId);
+      await _auditFinancial(txn,
+          companyId: companyId,
+          action: 'FINANCIAL_UPDATE',
+          entityType: 'expenses',
+          entityId: expenseId,
+          reason: changeReason,
+          before: before,
+          after: await _financialRow(txn, 'expenses', contractId, expenseId),
+          actor: actor,
+          requestKey: requestKey,
+          reversalEntryIds: [if (reversalId != null) reversalId],
+          newEntryId: newEntryId);
+      return count;
     });
   }
 
@@ -973,26 +1159,61 @@ class OfflineStore {
     required String date,
     required ReceiptDetail receiptDetail,
     String? memo,
+    String? reason,
+    String? actor,
+    String? requestKey,
   }) async {
     if (amountRial <= 0) throw ArgumentError('مبلغ دریافت نامعتبر است.');
     final problem = receiptDetail.validate();
     if (problem != null) throw ArgumentError(problem);
-    final count = await db.update(
-        'receipts',
-        {
-          'receipt_date': date,
-          'amount_rial': amountRial,
-          'category_code': receiptDetail.categoryCode,
-          'detail_title': receiptDetail.detailTitle.trim(),
-          'counterparty_name': receiptDetail.payerName.trim(),
-          'payment_method': receiptDetail.paymentMethod,
-          'reference_no': receiptDetail.referenceNo.trim(),
-          'memo': memo?.trim(),
-        },
-        where: 'id=? AND contract_id=?',
-        whereArgs: [receiptId, contractId]);
-    if (count != 1) throw StateError('دریافت در این قرارداد پیدا نشد.');
-    return count;
+    final changeReason =
+        (reason ?? '').trim().isEmpty ? 'ویرایش سند دریافت' : reason!.trim();
+    return db.transaction((txn) async {
+      final companyId = await _companyForContract(txn, contractId);
+      if (await _alreadyApplied(
+          txn, companyId, 'receipts', receiptId, requestKey)) {
+        return 1;
+      }
+      final before =
+          await _financialRow(txn, 'receipts', contractId, receiptId);
+      if (before == null) throw StateError('دریافت در این قرارداد پیدا نشد.');
+      final reversalId = await reverseLegacyEntry(txn,
+          companyId: companyId,
+          sourceType: 'RECEIPT',
+          sourceId: receiptId,
+          reason: changeReason,
+          actor: actor);
+      final count = await txn.update(
+          'receipts',
+          {
+            'receipt_date': date,
+            'amount_rial': amountRial,
+            'category_code': receiptDetail.categoryCode,
+            'detail_title': receiptDetail.detailTitle.trim(),
+            'counterparty_name': receiptDetail.payerName.trim(),
+            'payment_method': receiptDetail.paymentMethod,
+            'reference_no': receiptDetail.referenceNo.trim(),
+            'memo': memo?.trim(),
+          },
+          where: 'id=? AND contract_id=?',
+          whereArgs: [receiptId, contractId]);
+      if (count != 1) throw StateError('دریافت در این قرارداد پیدا نشد.');
+      final newEntryId = await GlPoster.postLegacyDocument(txn,
+          companyId: companyId, sourceType: 'RECEIPT', sourceId: receiptId);
+      await _auditFinancial(txn,
+          companyId: companyId,
+          action: 'FINANCIAL_UPDATE',
+          entityType: 'receipts',
+          entityId: receiptId,
+          reason: changeReason,
+          before: before,
+          after: await _financialRow(txn, 'receipts', contractId, receiptId),
+          actor: actor,
+          requestKey: requestKey,
+          reversalEntryIds: [if (reversalId != null) reversalId],
+          newEntryId: newEntryId);
+      return count;
+    });
   }
 
   Future<int> updateStatement(
@@ -1005,6 +1226,9 @@ class OfflineStore {
     required int deductionsRial,
     required String status,
     String description = '',
+    String? reason,
+    String? actor,
+    String? requestKey,
   }) async {
     if (number.trim().isEmpty ||
         grossRial < 0 ||
@@ -1015,38 +1239,81 @@ class OfflineStore {
             .contains(status)) {
       throw ArgumentError('اطلاعات صورت‌وضعیت معتبر نیست.');
     }
-    final count = await db.update(
-        'statements',
-        {
-          'statement_no': number.trim(),
-          'statement_date': date,
-          'gross_rial': grossRial,
-          'vat_rial': vatRial,
-          'deductions_rial': deductionsRial,
-          'status': status,
-          'description': description.trim(),
-        },
-        where: 'id=? AND contract_id=?',
-        whereArgs: [statementId, contractId]);
-    if (count != 1) throw StateError('صورت‌وضعیت در این قرارداد پیدا نشد.');
-    return count;
+    final changeReason = (reason ?? '').trim().isEmpty
+        ? 'ویرایش سند صورت‌وضعیت'
+        : reason!.trim();
+    return db.transaction((txn) async {
+      final companyId = await _companyForContract(txn, contractId);
+      if (await _alreadyApplied(
+          txn, companyId, 'statements', statementId, requestKey)) {
+        return 1;
+      }
+      final before =
+          await _financialRow(txn, 'statements', contractId, statementId);
+      if (before == null)
+        throw StateError('صورت‌وضعیت در این قرارداد پیدا نشد.');
+      final reversalId = await reverseLegacyEntry(txn,
+          companyId: companyId,
+          sourceType: 'STATEMENT',
+          sourceId: statementId,
+          reason: changeReason,
+          actor: actor);
+      final count = await txn.update(
+          'statements',
+          {
+            'statement_no': number.trim(),
+            'statement_date': date,
+            'gross_rial': grossRial,
+            'vat_rial': vatRial,
+            'deductions_rial': deductionsRial,
+            'status': status,
+            'description': description.trim(),
+          },
+          where: 'id=? AND contract_id=?',
+          whereArgs: [statementId, contractId]);
+      if (count != 1) throw StateError('صورت‌وضعیت در این قرارداد پیدا نشد.');
+      final newEntryId = await GlPoster.postLegacyDocument(txn,
+          companyId: companyId, sourceType: 'STATEMENT', sourceId: statementId);
+      await _auditFinancial(txn,
+          companyId: companyId,
+          action: 'FINANCIAL_UPDATE',
+          entityType: 'statements',
+          entityId: statementId,
+          reason: changeReason,
+          before: before,
+          after:
+              await _financialRow(txn, 'statements', contractId, statementId),
+          actor: actor,
+          requestKey: requestKey,
+          reversalEntryIds: [if (reversalId != null) reversalId],
+          newEntryId: newEntryId);
+      return count;
+    });
   }
 
   /// Remove a document atomically. Never silently erase an unrelated payment.
   /// Deleting an expense also removes ONLY payments exclusively and fully
   /// allocated to it; otherwise the deletion is rejected.
   Future<int> deleteFinancialRecord(
-      int contractId, int recordId, FinanceKind kind) async {
+      int contractId, int recordId, FinanceKind kind,
+      {String? reason, String? actor, String? requestKey}) async {
     if (kind == FinanceKind.payments) {
       throw ArgumentError('پرداخت مستقل قابل حذف از این بخش نیست.');
     }
+    final changeReason =
+        (reason ?? '').trim().isEmpty ? 'حذف سند مالی' : reason!.trim();
+    final reversalIds = <int>[];
     return db.transaction((txn) async {
+      final companyId = await _companyForContract(txn, contractId);
+      if (await _alreadyApplied(
+          txn, companyId, kind.table, recordId, requestKey)) {
+        return 1;
+      }
       final table = kind.table;
       final found = await txn.query(table,
-          columns: ['id'],
-          where: 'id=? AND contract_id=?',
-          whereArgs: [recordId, contractId]);
+          where: 'id=? AND contract_id=?', whereArgs: [recordId, contractId]);
       if (found.isEmpty) throw StateError('سند در قرارداد فعال پیدا نشد.');
+      final before = found.single;
       if (kind == FinanceKind.expenses) {
         final linked = await txn.rawQuery(
             'SELECT payment_id, amount_rial FROM expense_payment_allocations WHERE expense_id=?',
@@ -1067,6 +1334,23 @@ class OfflineStore {
             throw StateError(
                 'پرداخت مشترک یا تخصیص‌نیافته وجود دارد؛ حذف خودکار امن نیست.');
           }
+        }
+        // History is corrected, never erased: reverse the posted entries first.
+        final expenseReversal = await reverseLegacyEntry(txn,
+            companyId: companyId,
+            sourceType: 'EXPENSE',
+            sourceId: recordId,
+            reason: changeReason,
+            actor: actor);
+        if (expenseReversal != null) reversalIds.add(expenseReversal);
+        for (final link in linked) {
+          final reversal = await reverseLegacyEntry(txn,
+              companyId: companyId,
+              sourceType: 'PAYMENT',
+              sourceId: link['payment_id'] as int,
+              reason: changeReason,
+              actor: actor);
+          if (reversal != null) reversalIds.add(reversal);
         }
         await txn.delete('expense_payment_allocations',
             where: 'expense_id=?', whereArgs: [recordId]);
@@ -1098,7 +1382,24 @@ class OfflineStore {
           throw StateError(
               'این سند سابقه تخصیص دارد و برای حفظ ردپای مالی قابل حذف نیست.');
         }
+        final reversal = await reverseLegacyEntry(txn,
+            companyId: companyId,
+            sourceType: kind == FinanceKind.receipts ? 'RECEIPT' : 'STATEMENT',
+            sourceId: recordId,
+            reason: changeReason,
+            actor: actor);
+        if (reversal != null) reversalIds.add(reversal);
       }
+      await _auditFinancial(txn,
+          companyId: companyId,
+          action: 'FINANCIAL_DELETE',
+          entityType: table,
+          entityId: recordId,
+          reason: changeReason,
+          before: before,
+          actor: actor,
+          requestKey: requestKey,
+          reversalEntryIds: reversalIds);
       // Attachments belong to their document and must not survive as orphans.
       if (kind == FinanceKind.expenses || kind == FinanceKind.statements) {
         await txn.delete('document_attachments',
@@ -1137,16 +1438,22 @@ class OfflineStore {
         }
         final problem = detail.validate();
         if (problem != null) throw ArgumentError(problem);
-        return db.insert('receipts', {
-          'contract_id': contractId,
-          'receipt_date': date,
-          'amount_rial': amountRial,
-          'category_code': detail.categoryCode,
-          'detail_title': detail.detailTitle.trim(),
-          'counterparty_name': detail.payerName.trim(),
-          'payment_method': detail.paymentMethod,
-          'reference_no': detail.referenceNo.trim(),
-          'memo': memo?.trim(),
+        return db.transaction((txn) async {
+          final companyId = await _companyForContract(txn, contractId);
+          final receiptId = await txn.insert('receipts', {
+            'contract_id': contractId,
+            'receipt_date': date,
+            'amount_rial': amountRial,
+            'category_code': detail.categoryCode,
+            'detail_title': detail.detailTitle.trim(),
+            'counterparty_name': detail.payerName.trim(),
+            'payment_method': detail.paymentMethod,
+            'reference_no': detail.referenceNo.trim(),
+            'memo': memo?.trim(),
+          });
+          await GlPoster.postLegacyDocument(txn,
+              companyId: companyId, sourceType: 'RECEIPT', sourceId: receiptId);
+          return receiptId;
         });
       default:
         throw ArgumentError('نوع عملیات مالی نامعتبر است');
@@ -1172,15 +1479,21 @@ class OfflineStore {
             .contains(status)) {
       throw ArgumentError('شماره، مبالغ یا وضعیت صورت‌وضعیت معتبر نیست');
     }
-    return db.insert('statements', {
-      'contract_id': contractId,
-      'statement_no': number.trim(),
-      'statement_date': date,
-      'gross_rial': grossRial,
-      'vat_rial': vatRial,
-      'deductions_rial': deductionsRial,
-      'status': status,
-      'description': description.trim(),
+    return db.transaction((txn) async {
+      final companyId = await _companyForContract(txn, contractId);
+      final statementId = await txn.insert('statements', {
+        'contract_id': contractId,
+        'statement_no': number.trim(),
+        'statement_date': date,
+        'gross_rial': grossRial,
+        'vat_rial': vatRial,
+        'deductions_rial': deductionsRial,
+        'status': status,
+        'description': description.trim(),
+      });
+      await GlPoster.postLegacyDocument(txn,
+          companyId: companyId, sourceType: 'STATEMENT', sourceId: statementId);
+      return statementId;
     });
   }
 
