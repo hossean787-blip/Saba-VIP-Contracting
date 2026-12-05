@@ -22,6 +22,7 @@ import 'screens/enterprise_center_screen.dart';
 import 'screens/portal_field_screen.dart';
 import 'screens/insurance_closeout_screen.dart';
 import 'screens/commercial_modules_screen.dart';
+import 'screens/erp_v16_screen.dart';
 import 'finance/finance_kind.dart';
 import 'widgets/ui.dart';
 
@@ -267,6 +268,26 @@ class _AppShellState extends State<AppShell> {
                     context,
                     MaterialPageRoute(
                         builder: (_) => InsuranceCloseoutScreen(
+                              store: widget.store,
+                              company: c,
+                              contractId: contract,
+                            )));
+              }),
+          IconButton(
+              tooltip: 'فروش، دارایی، مکاتبات و دوره مالی',
+              icon: const Icon(Icons.account_balance_outlined),
+              onPressed: () {
+                final contract = selectedContractId;
+                if (contract == null) {
+                  showFeedback(context,
+                      'برای این بخش ابتدا قرارداد فعال را انتخاب کنید.',
+                      error: true);
+                  return;
+                }
+                Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                        builder: (_) => ErpV16Screen(
                               store: widget.store,
                               company: c,
                               contractId: contract,

@@ -46,9 +46,9 @@ void main() {
   test('v14 migration preserves data and all enterprise tables exist',
       () async {
     final version = await store.db.rawQuery('PRAGMA user_version');
-    expect(version.first['user_version'], 15);
-    final tables = (await store.db.rawQuery(
-            "SELECT name FROM sqlite_master WHERE type='table'"))
+    expect(version.first['user_version'], 16);
+    final tables = (await store.db
+            .rawQuery("SELECT name FROM sqlite_master WHERE type='table'"))
         .map((row) => row['name'])
         .toSet();
     expect(
@@ -79,8 +79,8 @@ void main() {
     await store.submitTender(companyId, tenderId);
     final contractId = await store.winTender(companyId, tenderId,
         contractNo: 'C-TN-1', startDate: '2026-12-15');
-    final row = (await store.db.query('contracts',
-            where: 'id=?', whereArgs: [contractId]))
+    final row = (await store.db
+            .query('contracts', where: 'id=?', whereArgs: [contractId]))
         .single;
     expect(row['amount_rial'], 112000000);
     expect(row['title'], 'مناقصه راه');
@@ -103,16 +103,14 @@ void main() {
         followUpOn: '2026-12-01');
     final interaction = (await store.crmInteractions(companyId)).single;
     await store.completeFollowUp(companyId, interaction['id'] as int);
-    final opportunityId = await store.addOpportunity(
-        companyId, clientId,
+    final opportunityId = await store.addOpportunity(companyId, clientId,
         title: 'احداث ساختمان اداری',
         estimatedValueRial: 80000000,
         stage: 'PROPOSAL');
-    final contractId = await store.convertOpportunity(
-        companyId, opportunityId,
+    final contractId = await store.convertOpportunity(companyId, opportunityId,
         contractNo: 'C-CRM-1', startDate: '2026-12-05');
-    final contract = (await store.db.query('contracts',
-            where: 'id=?', whereArgs: [contractId]))
+    final contract = (await store.db
+            .query('contracts', where: 'id=?', whereArgs: [contractId]))
         .single;
     expect(contract['amount_rial'], 80000000);
     final opportunity = (await store.crmOpportunities(companyId)).single;
@@ -177,10 +175,7 @@ void main() {
     expect(risk['actual_delay_days'], 12);
     await expectLater(
         store.addRisk(companyId, contractId,
-            title: 'ریسک نامعتبر',
-            category: 'TIME',
-            probability: 9,
-            impact: 2),
+            title: 'ریسک نامعتبر', category: 'TIME', probability: 9, impact: 2),
         throwsArgumentError);
   });
 
@@ -193,8 +188,7 @@ void main() {
         kind: 'MACHINE',
         ownership: 'RENTED',
         hourlyCostRial: 500000);
-    final usageId = await store.recordFleetUsage(
-        companyId, assetId, contractId,
+    final usageId = await store.recordFleetUsage(companyId, assetId, contractId,
         date: '2026-11-25',
         hoursMilli: 7500,
         fuelCostRial: 200000,
@@ -202,8 +196,8 @@ void main() {
     final usage = (await store.fleetUsages(companyId)).single;
     expect(usage['id'], usageId);
     expect(usage['recognized_cost_rial'], 3950000);
-    final expense = (await store.db.query('expenses',
-            where: 'id=?', whereArgs: [usage['expense_id']]))
+    final expense = (await store.db
+            .query('expenses', where: 'id=?', whereArgs: [usage['expense_id']]))
         .single;
     expect(expense['amount_rial'], 3950000);
     expect(expense['category_code'], 'equipment_rental');
@@ -251,8 +245,8 @@ void main() {
         approve: true, approverName: 'مدیر مالی');
     request = (await store.approvalRequests(companyId)).single;
     expect(request['status'], 'APPROVED');
-    final statement = (await store.db.query('statements',
-            where: 'id=?', whereArgs: [statementId]))
+    final statement = (await store.db
+            .query('statements', where: 'id=?', whereArgs: [statementId]))
         .single;
     expect(statement['status'], 'APPROVED');
     await expectLater(

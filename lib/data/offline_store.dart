@@ -24,6 +24,7 @@ import 'enterprise_migration.dart';
 import 'budget_migration.dart';
 import 'portal_field_migration.dart';
 import 'contracting_v15_migration.dart';
+import 'contracting_v16_migration.dart';
 import '../finance/payment_method.dart';
 
 class ContractDraft {
@@ -54,7 +55,7 @@ class OfflineStore {
   Database db;
   final String databasePath;
   bool _maintenance = false;
-  static const databaseVersion = 15;
+  static const databaseVersion = 16;
 
   /// Test-only entry point that opens an existing SQLite file with the same
   /// validated migrations as production, without Android path_provider.
@@ -118,6 +119,7 @@ class OfflineStore {
         await upgradePortalFieldDatabase(db, oldVersion, newVersion);
         await upgradeBudgetDatabase(db, oldVersion, newVersion);
         await upgradeContractingV15Database(db, oldVersion, newVersion);
+        await upgradeContractingV16Database(db, oldVersion, newVersion);
       },
       onConfigure: (d) async => d.execute('PRAGMA foreign_keys=ON'),
     );
@@ -453,6 +455,52 @@ class OfflineStore {
         'version'
       })) {
         throw StateError('فیلدهای نرخ بیمه ناقص است.');
+      }
+    }
+    if (actual >= 16) {
+      if (!tables.containsAll({
+        'customers',
+        'sales_invoices',
+        'sales_invoice_lines',
+        'customer_receipts',
+        'sales_returns',
+        'asset_categories',
+        'fixed_assets',
+        'asset_depreciation',
+        'asset_transfers',
+        'asset_disposals',
+        'correspondence',
+        'correspondence_routes',
+        'fiscal_periods',
+        'period_closings',
+        'fiscal_opening_balances',
+        'inventory_adjustments',
+        'sync_outbox',
+        'sync_conflicts',
+        'sync_state',
+        'company_users',
+        'app_sessions',
+        'audit_log',
+        'contract_access_grants'
+      })) {
+        throw StateError('ساختار نسخه ۱۶ ناقص است.');
+      }
+      final entryColumns =
+          await candidate.rawQuery('PRAGMA table_info(journal_entries)');
+      if (!entryColumns.map((row) => row['name']).toSet().containsAll(
+          {'idempotency_key', 'reversal_of', 'approved_by', 'approved_at'})) {
+        throw StateError('فیلدهای اتمیک دفتر روزنامه ناقص است.');
+      }
+      final outboxColumns =
+          await candidate.rawQuery('PRAGMA table_info(sync_outbox)');
+      if (!outboxColumns.map((row) => row['name']).toSet().containsAll({
+        'client_key',
+        'payload_json',
+        'status',
+        'attempts',
+        'server_revision'
+      })) {
+        throw StateError('فیلدهای صف همگام‌سازی ناقص است.');
       }
     }
   }

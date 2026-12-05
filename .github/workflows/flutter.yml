@@ -35,6 +35,9 @@ jobs:
       - name: Portal server security smoke tests
         working-directory: server
         run: dart run tool/smoke_test.dart
+      - name: Portal server transactional API tests
+        working-directory: server
+        run: dart test
       - name: Analyze Flutter application
         run: flutter analyze
       - name: Flutter tests

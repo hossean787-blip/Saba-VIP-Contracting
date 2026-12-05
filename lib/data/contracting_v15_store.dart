@@ -1,5 +1,6 @@
 import 'package:sqflite/sqflite.dart';
 
+import 'gl_posting.dart';
 import 'offline_store.dart';
 
 class InsuranceCalculation {
@@ -469,10 +470,30 @@ extension ContractingV15Store on OfflineStore {
       int companyId, int certificateId, String status) async {
     const allow = {'UNVERIFIED', 'VERIFIED', 'REJECTED'};
     if (!allow.contains(status)) throw ArgumentError('وضعیت تأیید معتبر نیست.');
-    final count = await db.update(
-        'insurance_certificates', {'verification_status': status},
-        where: 'id=? AND company_id=?', whereArgs: [certificateId, companyId]);
-    if (count != 1) throw StateError('مفاصاحساب پیدا نشد.');
+    await db.transaction((txn) async {
+      final count = await txn.update(
+          'insurance_certificates', {'verification_status': status},
+          where: 'id=? AND company_id=?',
+          whereArgs: [certificateId, companyId]);
+      if (count != 1) throw StateError('مفاصاحساب پیدا نشد.');
+      final existing = await txn.query('journal_entries',
+          columns: ['id'],
+          where: 'company_id=? AND idempotency_key=?',
+          whereArgs: [companyId, 'INS-CERT-$certificateId'],
+          limit: 1);
+      if (status == 'VERIFIED') {
+        await GlPoster.postInsuranceCertificate(txn,
+            companyId: companyId, certificateId: certificateId);
+      } else if (existing.isNotEmpty) {
+        await GlPoster.reverse(
+          txn,
+          companyId: companyId,
+          entryId: existing.first['id'] as int,
+          entryDate: DateTime.now().toIso8601String().substring(0, 10),
+          reason: 'ابطال تأیید مفاصاحساب',
+        );
+      }
+    });
   }
 
   Future<List<Map<String, Object?>>> insuranceCertificates(
@@ -613,16 +634,20 @@ extension ContractingV15Store on OfflineStore {
       int companyId, int statementId, String approvedBy) async {
     if (approvedBy.trim().isEmpty)
       throw ArgumentError('تأییدکننده الزامی است.');
-    final count = await db.update(
-        'final_statements',
-        {
-          'status': 'APPROVED',
-          'approved_by': approvedBy.trim(),
-          'approved_at': DateTime.now().toIso8601String(),
-        },
-        where: 'id=? AND company_id=? AND status=?',
-        whereArgs: [statementId, companyId, 'DRAFT']);
-    if (count != 1) throw StateError('صورت‌وضعیت قابل تأیید نیست.');
+    await db.transaction((txn) async {
+      final count = await txn.update(
+          'final_statements',
+          {
+            'status': 'APPROVED',
+            'approved_by': approvedBy.trim(),
+            'approved_at': DateTime.now().toIso8601String(),
+          },
+          where: 'id=? AND company_id=? AND status=?',
+          whereArgs: [statementId, companyId, 'DRAFT']);
+      if (count != 1) throw StateError('صورت‌وضعیت قابل تأیید نیست.');
+      await GlPoster.postFinalStatement(txn,
+          companyId: companyId, statementId: statementId);
+    });
   }
 
   Future<List<Map<String, Object?>>> finalStatements(
@@ -718,13 +743,16 @@ extension ContractingV15Store on OfflineStore {
               'آزادسازی حسن انجام کار نیازمند تحویل قطعی تأییدشده است.');
         }
       }
-      await txn.insert('retention_releases', {
+      final releaseId = await txn.insert('retention_releases', {
         'retention_id': retentionId,
         'release_date': releaseDate,
         'amount_rial': amountRial,
         'reason': reason?.trim(),
         'approved_by': approvedBy?.trim(),
       });
+      // The operational release and its cash entry commit together.
+      await GlPoster.postRetentionRelease(txn,
+          companyId: companyId, releaseId: releaseId);
       final released = (row['released_rial'] as int) + amountRial;
       final status = released >= (row['retained_rial'] as int)
           ? 'RELEASED'
@@ -952,16 +980,19 @@ extension ContractingV15Store on OfflineStore {
       int companyId, int runId, String approvedBy) async {
     if (approvedBy.trim().isEmpty)
       throw ArgumentError('تأییدکننده الزامی است.');
-    final count = await db.update(
-        'payroll_runs',
-        {
-          'status': 'APPROVED',
-          'approved_by': approvedBy.trim(),
-          'approved_at': DateTime.now().toIso8601String(),
-        },
-        where: 'id=? AND company_id=? AND status=?',
-        whereArgs: [runId, companyId, 'DRAFT']);
-    if (count != 1) throw StateError('لیست حقوق قابل تأیید نیست.');
+    await db.transaction((txn) async {
+      final count = await txn.update(
+          'payroll_runs',
+          {
+            'status': 'APPROVED',
+            'approved_by': approvedBy.trim(),
+            'approved_at': DateTime.now().toIso8601String(),
+          },
+          where: 'id=? AND company_id=? AND status=?',
+          whereArgs: [runId, companyId, 'DRAFT']);
+      if (count != 1) throw StateError('لیست حقوق قابل تأیید نیست.');
+      await GlPoster.postPayrollRun(txn, companyId: companyId, runId: runId);
+    });
   }
 
   Future<List<Map<String, Object?>>> payrollRuns(int companyId) async {

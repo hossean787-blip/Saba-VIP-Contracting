@@ -1,5 +1,6 @@
 import 'package:sqflite/sqflite.dart';
 import '../accounting/accounting_model.dart';
+import 'gl_posting.dart';
 import 'offline_store.dart';
 
 class _SeedAccount {
@@ -8,6 +9,23 @@ class _SeedAccount {
   final String name;
   final AccountLevel level;
   final AccountType type;
+  final String? parent;
+}
+
+/// Public view of a chart-of-accounts seed row, shared with the atomic poster.
+class AccountingChartAccount {
+  const AccountingChartAccount({
+    required this.code,
+    required this.name,
+    required this.levelCode,
+    required this.typeCode,
+    this.parent,
+  });
+
+  final String code;
+  final String name;
+  final String levelCode;
+  final String typeCode;
   final String? parent;
 }
 
@@ -87,6 +105,73 @@ const _chart = <_SeedAccount>[
       AccountType.expense, '5100'),
   _SeedAccount('510101', 'هزینه‌های شناسایی‌شده', AccountLevel.detail,
       AccountType.expense, '5101'),
+  _SeedAccount('1202', 'مطالبات از مشتریان', AccountLevel.ledger,
+      AccountType.asset, '1200'),
+  _SeedAccount('120201', 'حساب‌های دریافتنی مشتریان', AccountLevel.detail,
+      AccountType.asset, '1202'),
+  _SeedAccount(
+      '1302', 'سپرده بیمه', AccountLevel.ledger, AccountType.asset, '1300'),
+  _SeedAccount('130201', 'سپرده بیمه نزد تأمین اجتماعی', AccountLevel.detail,
+      AccountType.asset, '1302'),
+  _SeedAccount('1401', 'دارایی‌های ثابت', AccountLevel.ledger,
+      AccountType.asset, '1000'),
+  _SeedAccount(
+      '140101', 'دارایی ثابت', AccountLevel.detail, AccountType.asset, '1401'),
+  _SeedAccount('1402', 'استهلاک انباشته دارایی ثابت', AccountLevel.ledger,
+      AccountType.asset, '1000'),
+  _SeedAccount('140201', 'استهلاک انباشته', AccountLevel.detail,
+      AccountType.asset, '1402'),
+  _SeedAccount('2102', 'حقوق و دستمزد پرداختنی', AccountLevel.ledger,
+      AccountType.liability, '2100'),
+  _SeedAccount('210201', 'خالص حقوق پرداختنی', AccountLevel.detail,
+      AccountType.liability, '2102'),
+  _SeedAccount('2103', 'مالیات حقوق پرداختنی', AccountLevel.ledger,
+      AccountType.liability, '2100'),
+  _SeedAccount('210301', 'مالیات حقوق', AccountLevel.detail,
+      AccountType.liability, '2103'),
+  _SeedAccount('2202', 'بیمه پرداختنی', AccountLevel.ledger,
+      AccountType.liability, '2200'),
+  _SeedAccount('220201', 'بیمه تأمین اجتماعی پرداختنی', AccountLevel.detail,
+      AccountType.liability, '2202'),
+  _SeedAccount('2203', 'ارزش افزوده فروش', AccountLevel.ledger,
+      AccountType.liability, '2200'),
+  _SeedAccount('220301', 'مالیات ارزش افزوده فروش', AccountLevel.detail,
+      AccountType.liability, '2203'),
+  _SeedAccount(
+      '4102', 'درآمد فروش', AccountLevel.ledger, AccountType.revenue, '4000'),
+  _SeedAccount('410201', 'فروش کالا و خدمات', AccountLevel.detail,
+      AccountType.revenue, '4102'),
+  _SeedAccount('4103', 'سود واگذاری دارایی', AccountLevel.ledger,
+      AccountType.revenue, '4000'),
+  _SeedAccount('410301', 'سود فروش دارایی ثابت', AccountLevel.detail,
+      AccountType.revenue, '4103'),
+  _SeedAccount('5102', 'هزینه حقوق و دستمزد', AccountLevel.ledger,
+      AccountType.expense, '5000'),
+  _SeedAccount(
+      '510201', 'هزینه حقوق', AccountLevel.detail, AccountType.expense, '5102'),
+  _SeedAccount(
+      '5103', 'هزینه بیمه', AccountLevel.ledger, AccountType.expense, '5000'),
+  _SeedAccount('510301', 'هزینه بیمه تأمین اجتماعی', AccountLevel.detail,
+      AccountType.expense, '5103'),
+  _SeedAccount('5104', 'هزینه استهلاک', AccountLevel.ledger,
+      AccountType.expense, '5000'),
+  _SeedAccount('510401', 'هزینه استهلاک دارایی', AccountLevel.detail,
+      AccountType.expense, '5104'),
+  _SeedAccount('5105', 'زیان واگذاری دارایی', AccountLevel.ledger,
+      AccountType.expense, '5000'),
+  _SeedAccount('510501', 'زیان فروش دارایی ثابت', AccountLevel.detail,
+      AccountType.expense, '5105'),
+];
+
+final accountingChart = <AccountingChartAccount>[
+  for (final account in _chart)
+    AccountingChartAccount(
+      code: account.code,
+      name: account.name,
+      levelCode: account.level.code,
+      typeCode: account.type.code,
+      parent: account.parent,
+    ),
 ];
 
 class JournalEntryRecord {
@@ -224,9 +309,25 @@ extension AccountingStore on OfflineStore {
       final byCode = {
         for (final row in accounts) row['code'].toString(): row['id'] as int
       };
-      // Only automatic projection rows are rebuilt; manual entries stay.
+      // Only the legacy deterministic projection rows are rebuilt. Manual
+      // entries and atomically posted v16 operational entries stay untouched.
+      final closed = await txn.query('fiscal_periods',
+          columns: ['start_date', 'end_date'],
+          where: "company_id=? AND status='CLOSED'",
+          whereArgs: [companyId]);
+      bool inClosedPeriod(String date) => closed.any((row) {
+            final start = row['start_date'] as String;
+            final end = row['end_date'] as String;
+            return date.compareTo(start) >= 0 && date.compareTo(end) <= 0;
+          });
+      // Closed periods are immutable: their projections are neither deleted
+      // nor re-posted by a rebuild.
       await txn.delete('journal_entries',
-          where: "company_id=? AND source_type!='MANUAL'",
+          where: "company_id=? AND source_type IN "
+              "('EXPENSE','PAYMENT','RECEIPT','STATEMENT') AND NOT EXISTS ("
+              "SELECT 1 FROM fiscal_periods p WHERE p.company_id="
+              "journal_entries.company_id AND p.status='CLOSED' "
+              "AND journal_entries.entry_date BETWEEN p.start_date AND p.end_date)",
           whereArgs: [companyId]);
       final maxRow = await txn.rawQuery(
           'SELECT COALESCE(MAX(entry_no),0) AS n FROM journal_entries '
@@ -243,6 +344,7 @@ extension AccountingStore on OfflineStore {
         required int sourceId,
         required List<({String code, int debit, int credit})> lines,
       }) async {
+        if (inClosedPeriod(date)) return;
         final effective =
             lines.where((line) => line.debit > 0 || line.credit > 0).toList();
         final debitTotal =
@@ -256,6 +358,7 @@ extension AccountingStore on OfflineStore {
           'company_id': companyId,
           'contract_id': contractId,
           'entry_no': nextNo,
+          'idempotency_key': 'LEGACY-$sourceType-$sourceId',
           'entry_date': date,
           'description': description,
           'source_type': sourceType,
@@ -397,6 +500,96 @@ extension AccountingStore on OfflineStore {
       }
       return created;
     });
+  }
+
+  /// Post any operational document that has no journal entry yet. Safe to
+  /// run repeatedly because every posting carries an idempotency key.
+  Future<int> rebuildOperationalPostings(int companyId) async {
+    return db
+        .transaction((txn) => GlPoster.rebuildMissingPostings(txn, companyId));
+  }
+
+  /// Compare operational financial documents with the general ledger.
+  Future<GlReconciliationReport> reconcileLedger(int companyId) async {
+    return db.transaction((txn) async {
+      final items = await GlPoster.expectedPostings(txn, companyId);
+      final missing = [
+        for (final item in items)
+          if (!item.posted) item
+      ];
+      final ledger = await txn.rawQuery('''
+        SELECT e.*, COALESCE((SELECT SUM(debit_rial) FROM journal_lines
+          WHERE entry_id=e.id),0) AS debit_total,
+          COALESCE((SELECT SUM(credit_rial) FROM journal_lines
+          WHERE entry_id=e.id),0) AS credit_total
+        FROM journal_entries e
+        WHERE e.company_id=? AND e.status='POSTED'
+        ORDER BY e.entry_no
+      ''', [companyId]);
+      var debitTotal = 0;
+      var creditTotal = 0;
+      for (final row in ledger) {
+        debitTotal += (row['debit_total'] as int?) ?? 0;
+        creditTotal += (row['credit_total'] as int?) ?? 0;
+      }
+      final operationalTypes = {
+        'INSURANCE_CERTIFICATE',
+        'PAYROLL',
+        'RETENTION_RELEASE',
+        'FINAL_STATEMENT',
+        'SALES_INVOICE',
+        'SALES_RETURN',
+        'CUSTOMER_RECEIPT',
+        'ASSET_ACQUISITION',
+        'ASSET_DEPRECIATION',
+        'ASSET_DISPOSAL'
+      };
+      final orphanEntries = <GlPostingRecord>[
+        for (final row in ledger)
+          if (operationalTypes.contains(row['source_type']) &&
+              !items.any((item) => item.postedEntryId == (row['id'] as int)))
+            GlPostingRecord(
+              id: row['id'] as int,
+              entryNo: row['entry_no'] as int,
+              entryDate: row['entry_date'].toString(),
+              description: row['description'].toString(),
+              sourceType: row['source_type'].toString(),
+              sourceId: row['source_id'] as int?,
+              idempotencyKey: row['idempotency_key'] as String?,
+              reversalOf: row['reversal_of'] as int?,
+              debitRial: row['debit_total'] as int,
+              creditRial: row['credit_total'] as int,
+            ),
+      ];
+      return GlReconciliationReport(
+        totalOperationalRecords: items.length,
+        postedRecords: items.where((item) => item.posted).length,
+        missing: missing,
+        orphanEntries: orphanEntries,
+        debitTotalRial: debitTotal,
+        creditTotalRial: creditTotal,
+        balanced: debitTotal == creditTotal,
+      );
+    });
+  }
+
+  /// Trace one operational document to its journal entry.
+  Future<Map<String, Object?>?> journalEntryForSource(
+      int companyId, String sourceType, int sourceId) async {
+    final rows = await db.query('journal_entries',
+        where: 'company_id=? AND source_type=? AND source_id=?',
+        whereArgs: [companyId, sourceType, sourceId],
+        limit: 1);
+    return rows.isEmpty ? null : rows.first;
+  }
+
+  /// All journal lines attached to one entry, with account codes.
+  Future<List<Map<String, Object?>>> journalLinesOf(int entryId) async {
+    return db.rawQuery('''
+      SELECT l.*, a.code AS account_code, a.name AS account_name
+      FROM journal_lines l JOIN accounting_accounts a ON a.id=l.account_id
+      WHERE l.entry_id=? ORDER BY l.id
+    ''', [entryId]);
   }
 
   Future<int> addManualJournal({

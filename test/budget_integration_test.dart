@@ -44,10 +44,12 @@ void main() {
 
   test('v15 migration preserves old data and creates budget tables', () async {
     final version = await store.db.rawQuery('PRAGMA user_version');
-    expect(version.single['user_version'], 15);
+    expect(version.single['user_version'], 16);
     final tables = (await store.db.rawQuery(
       "SELECT name FROM sqlite_master WHERE type='table'",
-    )).map((row) => row['name']).toSet();
+    ))
+        .map((row) => row['name'])
+        .toSet();
     expect(tables, containsAll(['contract_budgets', 'contract_budget_events']));
   });
 
@@ -88,7 +90,8 @@ void main() {
     );
   });
 
-  test('overlapping budget periods for the same category are rejected', () async {
+  test('overlapping budget periods for the same category are rejected',
+      () async {
     await store.addContractBudget(
       companyId,
       contractId,
