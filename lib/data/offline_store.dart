@@ -9,6 +9,7 @@ import '../finance/expense_catalog.dart';
 import '../finance/expense_payment.dart';
 import '../finance/receipt_catalog.dart';
 import 'receipt_migration.dart';
+import 'gl_posting.dart';
 import 'expense_migration.dart';
 import 'receivables_migration.dart';
 import 'boq_migration.dart';
@@ -863,6 +864,7 @@ class OfflineStore {
         'amount_rial': amountRial,
         'memo': memo?.trim(),
       });
+      await GlPoster.postLegacyExpense(txn, expenseId: expenseId);
       if (paidRial > 0) {
         final paymentId = await txn.insert('payments', {
           'contract_id': contractId,
@@ -876,6 +878,7 @@ class OfflineStore {
           'payment_id': paymentId,
           'amount_rial': paidRial,
         });
+        await GlPoster.postLegacyPayment(txn, paymentId: paymentId);
       }
       return expenseId;
     });
@@ -919,6 +922,7 @@ class OfflineStore {
         'payment_id': paymentId,
         'amount_rial': amountRial,
       });
+      await GlPoster.postLegacyPayment(txn, paymentId: paymentId);
       return paymentId;
     });
   }
@@ -1137,16 +1141,20 @@ class OfflineStore {
         }
         final problem = detail.validate();
         if (problem != null) throw ArgumentError(problem);
-        return db.insert('receipts', {
-          'contract_id': contractId,
-          'receipt_date': date,
-          'amount_rial': amountRial,
-          'category_code': detail.categoryCode,
-          'detail_title': detail.detailTitle.trim(),
-          'counterparty_name': detail.payerName.trim(),
-          'payment_method': detail.paymentMethod,
-          'reference_no': detail.referenceNo.trim(),
-          'memo': memo?.trim(),
+        return db.transaction((txn) async {
+          final receiptId = await txn.insert('receipts', {
+            'contract_id': contractId,
+            'receipt_date': date,
+            'amount_rial': amountRial,
+            'category_code': detail.categoryCode,
+            'detail_title': detail.detailTitle.trim(),
+            'counterparty_name': detail.payerName.trim(),
+            'payment_method': detail.paymentMethod,
+            'reference_no': detail.referenceNo.trim(),
+            'memo': memo?.trim(),
+          });
+          await GlPoster.postLegacyReceipt(txn, receiptId: receiptId);
+          return receiptId;
         });
       default:
         throw ArgumentError('نوع عملیات مالی نامعتبر است');
@@ -1172,15 +1180,21 @@ class OfflineStore {
             .contains(status)) {
       throw ArgumentError('شماره، مبالغ یا وضعیت صورت‌وضعیت معتبر نیست');
     }
-    return db.insert('statements', {
-      'contract_id': contractId,
-      'statement_no': number.trim(),
-      'statement_date': date,
-      'gross_rial': grossRial,
-      'vat_rial': vatRial,
-      'deductions_rial': deductionsRial,
-      'status': status,
-      'description': description.trim(),
+    return db.transaction((txn) async {
+      final statementId = await txn.insert('statements', {
+        'contract_id': contractId,
+        'statement_no': number.trim(),
+        'statement_date': date,
+        'gross_rial': grossRial,
+        'vat_rial': vatRial,
+        'deductions_rial': deductionsRial,
+        'status': status,
+        'description': description.trim(),
+      });
+      if (status == 'APPROVED') {
+        await GlPoster.postLegacyStatement(txn, statementId: statementId);
+      }
+      return statementId;
     });
   }
 
