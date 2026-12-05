@@ -20,6 +20,7 @@ import 'screens/finance_screen.dart';
 import 'screens/inventory_screen.dart';
 import 'screens/enterprise_center_screen.dart';
 import 'screens/portal_field_screen.dart';
+import 'screens/insurance_closeout_screen.dart';
 import 'screens/commercial_modules_screen.dart';
 import 'finance/finance_kind.dart';
 import 'widgets/ui.dart';
@@ -247,9 +248,29 @@ class _AppShellState extends State<AppShell> {
                     context,
                     MaterialPageRoute(
                         builder: (_) => PortalFieldScreen(
+                            store: widget.store,
+                            company: c,
+                            contractId: contract)));
+              }),
+          IconButton(
+              tooltip: 'بیمه، مفاصاحساب و تسویه نهایی',
+              icon: const Icon(Icons.verified_user_outlined),
+              onPressed: () {
+                final contract = selectedContractId;
+                if (contract == null) {
+                  showFeedback(context,
+                      'برای بیمه و تسویه، ابتدا قرارداد فعال را انتخاب کنید.',
+                      error: true);
+                  return;
+                }
+                Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                        builder: (_) => InsuranceCloseoutScreen(
                               store: widget.store,
                               company: c,
-                              contractId: contract)));
+                              contractId: contract,
+                            )));
               }),
           IconButton(
               tooltip: 'فروش، حقوق و دارایی',

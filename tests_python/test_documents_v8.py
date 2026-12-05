@@ -155,7 +155,7 @@ class ContractDocumentsV8Tests(unittest.TestCase):
     def test_wiring_and_report_exports_are_present(self):
         store = (ROOT / 'lib/data/offline_store.dart').read_text(
             encoding='utf-8')
-        self.assertIn('databaseVersion = 14', store)
+        self.assertIn('databaseVersion = 15', store)
         self.assertIn('upgradeVariationDatabase(db, oldVersion, newVersion)',
                       store)
         self.assertIn('upgradeGuaranteeDatabase(db, oldVersion, newVersion)',

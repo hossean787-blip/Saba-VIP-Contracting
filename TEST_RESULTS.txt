@@ -1,13 +1,13 @@
 Soora Contracting (پیمانکاری سورا) — test evidence for 2.2.0 (build 18)
 
 Environment: Linux cloud workspace, Flutter 3.50.1 stable, Python 3.
-Date: 2026-11-30
+Date: 2026-12-05
 
 flutter analyze
   No issues found.
 
 flutter test
-  135 tests passed, 0 failed.
+  140 tests passed, 0 failed.
 
 python3 -m unittest discover -s tests_python -p 'test_*.py'
   170 tests passed, 0 failed.
@@ -16,24 +16,23 @@ python3 tool/specialist_checks.py --output dist/SPECIALIST_QA.json
   Passed 9/9 offline specialist QA gates.
 
 New in this run:
-- SQLite v14 migration and portal/field tables.
-- Scenario 7: portal user with explicit contract grant; cross-contract access is blocked;
-  documents, settlement requests, messages and notifications are stored.
-- Scenario 10: offline field report and material request use client idempotency keys;
-  repeated sync does not duplicate rows.
-- Scenario 1: tender submitted, won and converted to a real contract with bid amount.
-- Scenario 3: CRM client, interaction, follow-up and opportunity converted to contract.
-- Scenario 4: legal claim linked to contract, document BLOB with SHA-256 and status change.
-- Scenario 5: critical risk score and corrective effect.
-- Scenario 6: fleet usage posts a real project expense and a balanced ledger entry;
-  usage rows are immutable.
-- Scenario 8: out-of-order approval step rejected; final approval sets statement APPROVED
-  and SQLite blocks later amount changes/deletion.
-- Scenario 9: FX rate, foreign-currency contract and gain/loss arithmetic.
-- SQLite v14 trigger tests for portal grant scope, field report scope/idempotency
-  and sync queue uniqueness.
+- SQLite v15 migration adds insurance/social-security, clearance certificate,
+  closeout, final statement, retention, employee/payroll and HSE tables plus
+  purchase requests.
+- Scenario 1: contract insurance profile, versioned rate with source and
+  effective date, calculation breakdown, clearance workflow, certificate
+  registration/verification, and gated release of the insurance retention.
+- Scenario 2: permanent handover, final statement approval, retention release
+  and final settlement report with open-obligation gating.
+- Scenario 4: employee record, payroll run with deductions, approval totals.
+- HSE incidents are company/contract scoped in SQLite.
+- Purchase request is approved and converted to a priced purchase order only
+  when every line has a valid unit price.
+- v15 migration is validated when opening a database and when restoring a
+  backup candidate.
 
 Not executed here:
 - Android SDK/APK build, release signing and real-device install/upgrade.
 - Physical-device portal/field screens and encrypted backup restore.
+- Official Social Security/tax/bank API integration (no credentials/APIs).
 - Scenario 2 (AI): requires a model service and key.

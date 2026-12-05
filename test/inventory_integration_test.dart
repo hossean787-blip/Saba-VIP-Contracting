@@ -216,4 +216,55 @@ void main() {
         isTrue);
     expect(await accountId('115001'), isPositive);
   });
+
+  test('purchase request converts to a priced purchase order', () async {
+    final warehouseId =
+        await store.addWarehouse(companyId, name: 'انبار درخواست');
+    final itemId = await store.addInventoryItem(
+      companyId,
+      code: 'REQ-1',
+      name: 'کالای درخواست',
+      unit: 'عدد',
+      category: ItemCategory.material,
+    );
+    final requestId = await store.createPurchaseRequest(
+      companyId,
+      contractId,
+      warehouseId: warehouseId,
+      requestNo: 'PR-1',
+      date: '2026-11-10',
+      lines: [
+        PurchaseLineDraft(
+          itemId: itemId,
+          quantityMilli: 3000,
+          unitPriceRial: 1000,
+        )
+      ],
+    );
+    await store.approvePurchaseRequest(companyId, requestId);
+    await expectLater(
+      store.convertPurchaseRequest(
+        companyId,
+        requestId,
+        orderNo: 'PO-REQ-1',
+        supplierName: 'تأمین‌کننده آزمون',
+        categoryCode: 'materials',
+        date: '2026-11-11',
+        unitPricesRial: const {}, // missing price must fail closed
+      ),
+      throwsArgumentError,
+    );
+    final orderId = await store.convertPurchaseRequest(
+      companyId,
+      requestId,
+      orderNo: 'PO-REQ-1',
+      supplierName: 'تأمین‌کننده آزمون',
+      categoryCode: 'materials',
+      date: '2026-11-11',
+      unitPricesRial: {itemId: 1200},
+    );
+    final snapshot = await store.inventorySnapshot(companyId);
+    expect(snapshot.orders.map((order) => order.id), contains(orderId));
+    expect(snapshot.orders.single.totalRial, 3600);
+  });
 }

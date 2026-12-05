@@ -46,7 +46,7 @@ void main() {
   test('v13 migration preserves data and all enterprise tables exist',
       () async {
     final version = await store.db.rawQuery('PRAGMA user_version');
-    expect(version.first['user_version'], 14);
+    expect(version.first['user_version'], 15);
     final tables = (await store.db.rawQuery(
             "SELECT name FROM sqlite_master WHERE type='table'"))
         .map((row) => row['name'])

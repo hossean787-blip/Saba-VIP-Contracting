@@ -22,6 +22,7 @@ import 'payment_migration.dart';
 import 'inventory_migration.dart';
 import 'enterprise_migration.dart';
 import 'portal_field_migration.dart';
+import 'contracting_v15_migration.dart';
 import '../finance/payment_method.dart';
 
 class ContractDraft {
@@ -52,7 +53,7 @@ class OfflineStore {
   Database db;
   final String databasePath;
   bool _maintenance = false;
-  static const databaseVersion = 14;
+  static const databaseVersion = 15;
 
   /// Test-only entry point that opens an existing SQLite file with the same
   /// validated migrations as production, without Android path_provider.
@@ -114,6 +115,7 @@ class OfflineStore {
         await upgradeInventoryDatabase(db, oldVersion, newVersion);
         await upgradeEnterpriseDatabase(db, oldVersion, newVersion);
         await upgradePortalFieldDatabase(db, oldVersion, newVersion);
+        await upgradeContractingV15Database(db, oldVersion, newVersion);
       },
       onConfigure: (d) async => d.execute('PRAGMA foreign_keys=ON'),
     );
@@ -295,11 +297,21 @@ class OfflineStore {
     }
     if (actual >= 14) {
       if (!tables.containsAll({
-        'portal_users', 'portal_user_contracts', 'portal_sessions',
-        'portal_documents', 'portal_requests', 'portal_messages',
-        'portal_notifications', 'field_reports', 'field_report_photos',
-        'field_attendance', 'field_material_requests', 'field_defects',
-        'field_obstacles', 'field_incidents', 'field_minutes',
+        'portal_users',
+        'portal_user_contracts',
+        'portal_sessions',
+        'portal_documents',
+        'portal_requests',
+        'portal_messages',
+        'portal_notifications',
+        'field_reports',
+        'field_report_photos',
+        'field_attendance',
+        'field_material_requests',
+        'field_defects',
+        'field_obstacles',
+        'field_incidents',
+        'field_minutes',
         'field_sync_queue'
       })) {
         throw StateError('ساختار پرتال و کارگاه در پایگاه داده موجود نیست.');
@@ -307,17 +319,26 @@ class OfflineStore {
     }
     if (actual >= 13) {
       if (!tables.containsAll({
-        'tender_opportunities', 'crm_clients', 'risk_register', 'legal_cases',
-        'fleet_assets', 'fleet_usages', 'fx_rates', 'contract_currencies',
-        'approval_requests', 'approval_steps', 'enterprise_documents'
+        'tender_opportunities',
+        'crm_clients',
+        'risk_register',
+        'legal_cases',
+        'fleet_assets',
+        'fleet_usages',
+        'fx_rates',
+        'contract_currencies',
+        'approval_requests',
+        'approval_steps',
+        'enterprise_documents'
       })) {
         throw StateError('ساختار ماژول‌های سازمانی در پایگاه داده موجود نیست.');
       }
       final stepColumns =
           await candidate.rawQuery('PRAGMA table_info(approval_steps)');
-      if (!stepColumns.map((row) => row['name']).toSet().containsAll({
-        'request_id', 'step_no', 'approver_name', 'status'
-      })) {
+      if (!stepColumns
+          .map((row) => row['name'])
+          .toSet()
+          .containsAll({'request_id', 'step_no', 'approver_name', 'status'})) {
         throw StateError('فیلدهای مراحل تأیید ناقص است.');
       }
     }
@@ -376,6 +397,42 @@ class OfflineStore {
         'status'
       })) {
         throw StateError('فیلدهای دفتر روزنامه ناقص است.');
+      }
+    }
+    if (actual >= 15) {
+      if (!tables.containsAll({
+        'insurance_profiles',
+        'insurance_rates',
+        'insurance_personnel',
+        'insurance_clearance_requests',
+        'insurance_clearance_events',
+        'insurance_certificates',
+        'contract_closeout_stages',
+        'final_statements',
+        'final_statement_lines',
+        'contract_retentions',
+        'retention_releases',
+        'employees',
+        'payroll_runs',
+        'payroll_lines',
+        'hse_incidents',
+        'purchase_requests',
+        'purchase_request_lines'
+      })) {
+        throw StateError('ساختار بیمه، تسویه و منابع انسانی ناقص است.');
+      }
+      final rateColumns =
+          await candidate.rawQuery('PRAGMA table_info(insurance_rates)');
+      if (!rateColumns.map((row) => row['name']).toSet().containsAll({
+        'code',
+        'rate_bp',
+        'base_mode',
+        'effective_from',
+        'effective_to',
+        'source_ref',
+        'version'
+      })) {
+        throw StateError('فیلدهای نرخ بیمه ناقص است.');
       }
     }
   }

@@ -487,13 +487,133 @@ extension InventoryStore on OfflineStore {
           'unit_cost_rial': 0,
           'counterparty': order['supplier_name'],
           'reference_no': orderNo,
-          'memo': memo.trim().isEmpty
-              ? 'برگشت سفارش خرید $orderNo'
-              : memo.trim(),
+          'memo':
+              memo.trim().isEmpty ? 'برگشت سفارش خرید $orderNo' : memo.trim(),
         });
         count++;
       }
       return count;
+    });
+  }
+
+  Future<int> createPurchaseRequest(
+    int companyId,
+    int contractId, {
+    required int warehouseId,
+    required String requestNo,
+    required String date,
+    required List<PurchaseLineDraft> lines,
+    String? memo,
+  }) async {
+    if (requestNo.trim().isEmpty)
+      throw ArgumentError('شماره درخواست خرید الزامی است.');
+    if (!RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(date.trim())) {
+      throw ArgumentError('تاریخ درخواست خرید معتبر نیست.');
+    }
+    if (lines.isEmpty)
+      throw ArgumentError('درخواست خرید بدون ردیف معتبر نیست.');
+    try {
+      return await db.transaction((txn) async {
+        final scope = await txn.rawQuery('''
+          SELECT 1 FROM contracts c
+          JOIN warehouses w ON w.id=? AND w.company_id=c.company_id
+          WHERE c.id=? AND c.company_id=? LIMIT 1
+        ''', [warehouseId, contractId, companyId]);
+        if (scope.isEmpty) throw ArgumentError('قرارداد یا انبار معتبر نیست.');
+        final items = await txn.query('inventory_items',
+            columns: ['id'],
+            where:
+                'company_id=? AND id IN (${List.filled(lines.length, '?').join(',')})',
+            whereArgs: [companyId, ...lines.map((line) => line.itemId)]);
+        if (items.length != lines.length) {
+          throw ArgumentError('یک یا چند کالای درخواست معتبر نیست.');
+        }
+        final id = await txn.insert('purchase_requests', {
+          'company_id': companyId,
+          'contract_id': contractId,
+          'warehouse_id': warehouseId,
+          'request_no': requestNo.trim(),
+          'request_date': date.trim(),
+          'memo': memo?.trim(),
+        });
+        for (final line in lines) {
+          await txn.insert('purchase_request_lines', {
+            'request_id': id,
+            'item_id': line.itemId,
+            'quantity_milli': line.quantityMilli,
+          });
+        }
+        return id;
+      });
+    } on DatabaseException catch (error) {
+      if (error.isUniqueConstraintError()) {
+        throw ArgumentError('شماره درخواست خرید تکراری است.');
+      }
+      rethrow;
+    }
+  }
+
+  Future<void> approvePurchaseRequest(int companyId, int requestId) async {
+    final count = await db.update('purchase_requests', {'status': 'APPROVED'},
+        where: 'id=? AND company_id=? AND status=?',
+        whereArgs: [requestId, companyId, 'DRAFT']);
+    if (count != 1) throw StateError('درخواست خرید قابل تأیید نیست.');
+  }
+
+  Future<int> convertPurchaseRequest(
+    int companyId,
+    int requestId, {
+    required String orderNo,
+    required String supplierName,
+    required String categoryCode,
+    required String date,
+    required Map<int, int> unitPricesRial,
+  }) async {
+    return db.transaction((txn) async {
+      final rows = await txn.query('purchase_requests',
+          where: 'id=? AND company_id=?',
+          whereArgs: [requestId, companyId],
+          limit: 1);
+      if (rows.isEmpty) throw StateError('درخواست خرید پیدا نشد.');
+      final request = rows.first;
+      if (request['status'] != 'APPROVED') {
+        throw StateError('فقط درخواست تأییدشده قابل تبدیل است.');
+      }
+      final lineRows = await txn.query('purchase_request_lines',
+          where: 'request_id=?', whereArgs: [requestId]);
+      final lines = [
+        for (final row in lineRows)
+          PurchaseLineDraft(
+            itemId: row['item_id'] as int,
+            quantityMilli: row['quantity_milli'] as int,
+            unitPriceRial: unitPricesRial[row['item_id']] ?? 0,
+          ),
+      ];
+      if (lines.any((line) => line.unitPriceRial <= 0)) {
+        throw ArgumentError('برای همه ردیف‌ها بهای واحد معتبر لازم است.');
+      }
+      final orderId = await txn.insert('purchase_orders', {
+        'company_id': companyId,
+        'contract_id': request['contract_id'],
+        'warehouse_id': request['warehouse_id'],
+        'order_no': orderNo.trim(),
+        'order_date': date.trim(),
+        'supplier_name': supplierName.trim(),
+        'category_code': categoryCode,
+        'memo': 'ایجاد از درخواست خرید ${request['request_no']}',
+      });
+      for (final line in lines) {
+        await txn.insert('purchase_order_lines', {
+          'order_id': orderId,
+          'item_id': line.itemId,
+          'quantity_milli': line.quantityMilli,
+          'unit_price_rial': line.unitPriceRial,
+        });
+      }
+      await txn.update('purchase_requests',
+          {'status': 'ORDERED', 'purchase_order_id': orderId},
+          where: 'id=? AND company_id=?', whereArgs: [requestId, companyId]);
+      return orderId;
     });
   }
 
