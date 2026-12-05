@@ -217,6 +217,7 @@ class _AppShellState extends State<AppShell> {
       case 'enterprise':
         await Navigator.push(context, MaterialPageRoute(
           builder: (_) => EnterpriseCenterScreen(store: widget.store, company: c)));
+        break;
       case 'portal':
         if (contract == null) {
           showFeedback(context, 'ابتدا قرارداد فعال را انتخاب کنید.', error: true);
@@ -224,6 +225,7 @@ class _AppShellState extends State<AppShell> {
         }
         await Navigator.push(context, MaterialPageRoute(
           builder: (_) => PortalFieldScreen(store: widget.store, company: c, contractId: contract)));
+        break;
       case 'insurance':
         if (contract == null) {
           showFeedback(context, 'ابتدا قرارداد فعال را انتخاب کنید.', error: true);
@@ -231,6 +233,7 @@ class _AppShellState extends State<AppShell> {
         }
         await Navigator.push(context, MaterialPageRoute(
           builder: (_) => InsuranceCloseoutScreen(store: widget.store, company: c, contractId: contract)));
+        break;
       case 'erp':
         if (contract == null) {
           showFeedback(context, 'ابتدا قرارداد فعال را انتخاب کنید.', error: true);
@@ -238,9 +241,11 @@ class _AppShellState extends State<AppShell> {
         }
         await Navigator.push(context, MaterialPageRoute(
           builder: (_) => ErpV16Screen(store: widget.store, company: c, contractId: contract)));
+        break;
       case 'commercial':
         await Navigator.push(context, MaterialPageRoute(
           builder: (_) => const CommercialModulesScreen()));
+        break;
       case 'inventory':
         if (contract == null) {
           showFeedback(context, 'ابتدا قرارداد فعال را انتخاب کنید.', error: true);
@@ -248,12 +253,15 @@ class _AppShellState extends State<AppShell> {
         }
         await Navigator.push(context, MaterialPageRoute(
           builder: (_) => InventoryScreen(store: widget.store, company: c, contractId: contract)));
+        break;
       case 'accounting':
         await Navigator.push(context, MaterialPageRoute(
           builder: (_) => AccountingScreen(store: widget.store, company: c)));
+        break;
       case 'privacy':
         await Navigator.push(context, MaterialPageRoute(
           builder: (_) => const AboutPrivacyScreen()));
+        break;
       case 'backup':
         final restored = await Navigator.push<bool>(context, MaterialPageRoute(
           builder: (_) => BackupScreen(store: widget.store)));
@@ -261,10 +269,12 @@ class _AppShellState extends State<AppShell> {
           await _reloadContext(afterRestore: true);
           if (mounted) setState(() => tab = 0);
         }
+        break;
       case 'company':
         await Navigator.push(context, MaterialPageRoute(
           builder: (_) => CompanyScreen(store: widget.store, onSaved: () => Navigator.pop(context))));
         await _reloadContext();
+        break;
     }
     if (mounted) setState(() => revision++);
   }
@@ -304,6 +314,7 @@ class _AppShellState extends State<AppShell> {
           ],
         ),
       ],
+      ),
       body: switch (tab) {
         0 => DashboardScreen(
             key: ValueKey('dashboard-$revision-$id'),
