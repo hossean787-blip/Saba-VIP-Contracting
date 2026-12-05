@@ -44,7 +44,7 @@ void main() {
     expect(find.text('ساخت نسخه پشتیبان'), findsOneWidget);
     await tester.pageBack();
     await tester.pumpAndSettle();
-    expect(find.byTooltip('اطلاعات شرکت'), findsOneWidget);
+    expect(find.byTooltip('منوی امکانات'), findsOneWidget);
   });
 
   testWidgets('real Android SQLite v6 stores categorized deductions safely',
