@@ -484,6 +484,61 @@ class GlPoster {
     }
   }
 
+  /// Atomic posting helpers for legacy finance records.
+  static Future<int> postLegacyExpense(DatabaseExecutor txn, {required int expenseId}) async {
+    final rows = await txn.rawQuery('''SELECT e.id,e.contract_id,e.expense_date,e.amount_rial,e.category,c.company_id
+      FROM expenses e JOIN contracts c ON c.id=e.contract_id WHERE e.id=?''', [expenseId]);
+    if (rows.isEmpty) throw GlPostingError('هزینه برای ثبت دفتر کل پیدا نشد.');
+    final r = rows.single; final amount = r['amount_rial'] as int;
+    if (amount <= 0) throw GlPostingError('مبلغ هزینه نامعتبر است.');
+    return post(txn, companyId:r['company_id'] as int, contractId:r['contract_id'] as int,
+      entryDate:r['expense_date'].toString(), description:'شناسایی هزینه — ${r['category']}',
+      sourceType:'EXPENSE', sourceId:expenseId, idempotencyKey:'LEGACY-EXPENSE-$expenseId',
+      lines:[GlLine('510101',debit:amount),GlLine('210101',credit:amount)]);
+  }
+
+  static Future<int> postLegacyPayment(DatabaseExecutor txn, {required int paymentId}) async {
+    final rows = await txn.rawQuery('''SELECT p.id,p.contract_id,p.payment_date,p.amount_rial,p.payment_method,c.company_id,
+      COALESCE((SELECT SUM(a.amount_rial) FROM expense_payment_allocations a WHERE a.payment_id=p.id),0) allocated_rial
+      FROM payments p JOIN contracts c ON c.id=p.contract_id WHERE p.id=?''', [paymentId]);
+    if (rows.isEmpty) throw GlPostingError('پرداخت برای ثبت دفتر کل پیدا نشد.');
+    final r=rows.single; final amount=r['amount_rial'] as int; final allocated=r['allocated_rial'] as int;
+    if(amount<=0 || allocated>amount) throw GlPostingError('مبلغ یا تخصیص پرداخت نامعتبر است.');
+    final advance=amount-allocated; final method=r['payment_method']?.toString();
+    final credit=switch(method){'CASH'=>'110101','CHECK'=>'110301',_=>'110201'};
+    return post(txn,companyId:r['company_id'] as int,contractId:r['contract_id'] as int,
+      entryDate:r['payment_date'].toString(),description:advance==0?'تسویه بدهی تأمین‌کننده یا پیمانکار جزء':allocated==0?'پیش‌پرداخت مستقل به تأمین‌کننده':'پرداخت تأمین‌کننده با بخشی پیش‌پرداخت',
+      sourceType:'PAYMENT',sourceId:paymentId,idempotencyKey:'LEGACY-PAYMENT-$paymentId',
+      lines:[if(allocated>0) GlLine('210101',debit:allocated),if(advance>0) GlLine('115001',debit:advance),GlLine(credit,credit:amount)]);
+  }
+
+  static Future<int> postLegacyReceipt(DatabaseExecutor txn, {required int receiptId}) async {
+    final rows=await txn.rawQuery('''SELECT r.id,r.contract_id,r.receipt_date,r.amount_rial,r.payment_method,c.company_id
+      FROM receipts r JOIN contracts c ON c.id=r.contract_id WHERE r.id=?''',[receiptId]);
+    if(rows.isEmpty) throw GlPostingError('دریافت برای ثبت دفتر کل پیدا نشد.');
+    final r=rows.single; final amount=r['amount_rial'] as int;
+    if(amount<=0) throw GlPostingError('مبلغ دریافت نامعتبر است.');
+    final method=r['payment_method']?.toString();
+    final debit=switch(method){'CASH'=>'110101','CHECK'=>'110301',_=>'110201'};
+    return post(txn,companyId:r['company_id'] as int,contractId:r['contract_id'] as int,
+      entryDate:r['receipt_date'].toString(),description:'دریافت وجه از کارفرما',
+      sourceType:'RECEIPT',sourceId:receiptId,idempotencyKey:'LEGACY-RECEIPT-$receiptId',
+      lines:[GlLine(debit,debit:amount),GlLine('120101',credit:amount)]);
+  }
+
+  static Future<int> postLegacyStatement(DatabaseExecutor txn, {required int statementId}) async {
+    final rows=await txn.rawQuery('''SELECT s.id,s.contract_id,s.statement_date,s.statement_no,s.gross_rial,s.vat_rial,s.deductions_rial,c.company_id
+      FROM statements s JOIN contracts c ON c.id=s.contract_id WHERE s.id=? AND s.status='APPROVED' ''',[statementId]);
+    if(rows.isEmpty) throw GlPostingError('صورت‌وضعیت تأییدشده برای ثبت دفتر کل پیدا نشد.');
+    final r=rows.single; final gross=r['gross_rial'] as int; final vat=(r['vat_rial'] as int?)??0;
+    final deductions=(r['deductions_rial'] as int?)??0; final net=gross+vat-deductions;
+    if(gross+vat<=0 || net<0) throw GlPostingError('مبالغ صورت‌وضعیت برای ثبت دفتر کل نامعتبر است.');
+    return post(txn,companyId:r['company_id'] as int,contractId:r['contract_id'] as int,
+      entryDate:r['statement_date'].toString(),description:'شناسایی درآمد صورت‌وضعیت ${r['statement_no']} (تأییدشده)',
+      sourceType:'STATEMENT',sourceId:statementId,idempotencyKey:'LEGACY-STATEMENT-$statementId',
+      lines:[if(net>0) GlLine('120101',debit:net),if(deductions>0) GlLine('130101',debit:deductions),if(gross>0) GlLine('410101',credit:gross),if(vat>0) GlLine('220101',credit:vat)]);
+  }
+
   // ---------------------------------------------------------------------------
   // Module postings. Each returns the journal entry id, or 0 when the document
   // has no monetary effect.

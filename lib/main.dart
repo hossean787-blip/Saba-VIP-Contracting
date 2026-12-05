@@ -209,6 +209,76 @@ class _AppShellState extends State<AppShell> {
         ),
       ));
 
+  Future<void> _openFeature(String value) async {
+    final c = company;
+    if (c == null) return;
+    final contract = selectedContractId;
+    switch (value) {
+      case 'enterprise':
+        await Navigator.push(context, MaterialPageRoute(
+          builder: (_) => EnterpriseCenterScreen(store: widget.store, company: c)));
+        break;
+      case 'portal':
+        if (contract == null) {
+          showFeedback(context, 'ابتدا قرارداد فعال را انتخاب کنید.', error: true);
+          return;
+        }
+        await Navigator.push(context, MaterialPageRoute(
+          builder: (_) => PortalFieldScreen(store: widget.store, company: c, contractId: contract)));
+        break;
+      case 'insurance':
+        if (contract == null) {
+          showFeedback(context, 'ابتدا قرارداد فعال را انتخاب کنید.', error: true);
+          return;
+        }
+        await Navigator.push(context, MaterialPageRoute(
+          builder: (_) => InsuranceCloseoutScreen(store: widget.store, company: c, contractId: contract)));
+        break;
+      case 'erp':
+        if (contract == null) {
+          showFeedback(context, 'ابتدا قرارداد فعال را انتخاب کنید.', error: true);
+          return;
+        }
+        await Navigator.push(context, MaterialPageRoute(
+          builder: (_) => ErpV16Screen(store: widget.store, company: c, contractId: contract)));
+        break;
+      case 'commercial':
+        await Navigator.push(context, MaterialPageRoute(
+          builder: (_) => const CommercialModulesScreen()));
+        break;
+      case 'inventory':
+        if (contract == null) {
+          showFeedback(context, 'ابتدا قرارداد فعال را انتخاب کنید.', error: true);
+          return;
+        }
+        await Navigator.push(context, MaterialPageRoute(
+          builder: (_) => InventoryScreen(store: widget.store, company: c, contractId: contract)));
+        break;
+      case 'accounting':
+        await Navigator.push(context, MaterialPageRoute(
+          builder: (_) => AccountingScreen(store: widget.store, company: c)));
+        break;
+      case 'privacy':
+        await Navigator.push(context, MaterialPageRoute(
+          builder: (_) => const AboutPrivacyScreen()));
+        break;
+      case 'backup':
+        final restored = await Navigator.push<bool>(context, MaterialPageRoute(
+          builder: (_) => BackupScreen(store: widget.store)));
+        if (restored == true) {
+          await _reloadContext(afterRestore: true);
+          if (mounted) setState(() => tab = 0);
+        }
+        break;
+      case 'company':
+        await Navigator.push(context, MaterialPageRoute(
+          builder: (_) => CompanyScreen(store: widget.store, onSaved: () => Navigator.pop(context))));
+        await _reloadContext();
+        break;
+    }
+    if (mounted) setState(() => revision++);
+  }
+
   @override
   Widget build(BuildContext context) {
     if (loading) {
@@ -226,139 +296,24 @@ class _AppShellState extends State<AppShell> {
         title: const Text(productNameFa,
             style: TextStyle(fontWeight: FontWeight.w800)),
         actions: [
-          IconButton(
-              tooltip: 'مناقصات، مشتریان، ریسک، حقوقی، ناوگان و ارز',
-              icon: const Icon(Icons.corporate_fare_outlined),
-              onPressed: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                      builder: (_) => EnterpriseCenterScreen(
-                          store: widget.store, company: c)))),
-          IconButton(
-              tooltip: 'پرتال کارفرما و کارگاه',
-              icon: const Icon(Icons.engineering_outlined),
-              onPressed: () {
-                final contract = selectedContractId;
-                if (contract == null) {
-                  showFeedback(context,
-                      'برای پرتال و کارگاه، ابتدا قرارداد فعال را انتخاب کنید.',
-                      error: true);
-                  return;
-                }
-                Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                        builder: (_) => PortalFieldScreen(
-                            store: widget.store,
-                            company: c,
-                            contractId: contract)));
-              }),
-          IconButton(
-              tooltip: 'بیمه، مفاصاحساب و تسویه نهایی',
-              icon: const Icon(Icons.verified_user_outlined),
-              onPressed: () {
-                final contract = selectedContractId;
-                if (contract == null) {
-                  showFeedback(context,
-                      'برای بیمه و تسویه، ابتدا قرارداد فعال را انتخاب کنید.',
-                      error: true);
-                  return;
-                }
-                Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                        builder: (_) => InsuranceCloseoutScreen(
-                              store: widget.store,
-                              company: c,
-                              contractId: contract,
-                            )));
-              }),
-          IconButton(
-              tooltip: 'فروش، دارایی، مکاتبات و دوره مالی',
-              icon: const Icon(Icons.account_balance_outlined),
-              onPressed: () {
-                final contract = selectedContractId;
-                if (contract == null) {
-                  showFeedback(context,
-                      'برای این بخش ابتدا قرارداد فعال را انتخاب کنید.',
-                      error: true);
-                  return;
-                }
-                Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                        builder: (_) => ErpV16Screen(
-                              store: widget.store,
-                              company: c,
-                              contractId: contract,
-                            )));
-              }),
-          IconButton(
-              tooltip: 'فروش، حقوق و دارایی',
-              icon: const Icon(Icons.sell_outlined),
-              onPressed: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                      builder: (_) => const CommercialModulesScreen()))),
-          IconButton(
-              tooltip: 'انبار، موجودی و خرید',
-              icon: const Icon(Icons.inventory_2_outlined),
-              onPressed: () {
-                final contract = selectedContractId;
-                if (contract == null) {
-                  showFeedback(context,
-                      'برای انبار و خرید، ابتدا قرارداد فعال را انتخاب کنید.',
-                      error: true);
-                  return;
-                }
-                Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                        builder: (_) => InventoryScreen(
-                            store: widget.store,
-                            company: c,
-                            contractId: contract)));
-              }),
-          IconButton(
-              tooltip: 'حسابداری، دفتر کل و تراز',
-              icon: const Icon(Icons.account_balance_outlined),
-              onPressed: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                      builder: (_) =>
-                          AccountingScreen(store: widget.store, company: c)))),
-          IconButton(
-            tooltip: 'درباره برنامه و حریم خصوصی',
-            icon: const Icon(Icons.info_outline_rounded),
-            onPressed: () => Navigator.push(context,
-                MaterialPageRoute(builder: (_) => const AboutPrivacyScreen())),
-          ),
-          IconButton(
-              tooltip: 'پشتیبان‌گیری و بازیابی',
-              icon: const Icon(Icons.shield_outlined),
-              onPressed: () async {
-                final restored = await Navigator.push<bool>(
-                    context,
-                    MaterialPageRoute(
-                        builder: (_) => BackupScreen(store: widget.store)));
-                if (restored == true) {
-                  await _reloadContext(afterRestore: true);
-                  if (mounted) setState(() => tab = 0);
-                }
-              }),
-          IconButton(
-              tooltip: 'اطلاعات شرکت',
-              icon: const Icon(Icons.business_outlined),
-              onPressed: () async {
-                await Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                        builder: (_) => CompanyScreen(
-                            store: widget.store,
-                            onSaved: () => Navigator.pop(context))));
-                await _reloadContext();
-              }),
-        ],
+        PopupMenuButton<String>(
+          tooltip: 'منوی امکانات',
+          icon: const Icon(Icons.more_vert_rounded),
+          onSelected: _openFeature,
+          itemBuilder: (context) => const [
+            PopupMenuItem(value: 'enterprise', child: Text('مرکز سازمانی')),
+            PopupMenuItem(value: 'portal', child: Text('پرتال کارفرما و کارگاه')),
+            PopupMenuItem(value: 'insurance', child: Text('بیمه و تسویه نهایی')),
+            PopupMenuItem(value: 'erp', child: Text('فروش، دارایی و دوره مالی')),
+            PopupMenuItem(value: 'commercial', child: Text('ماژول‌های تجاری')),
+            PopupMenuItem(value: 'inventory', child: Text('انبار، موجودی و خرید')),
+            PopupMenuItem(value: 'accounting', child: Text('حسابداری و دفتر کل')),
+            PopupMenuItem(value: 'privacy', child: Text('درباره و حریم خصوصی')),
+            PopupMenuItem(value: 'backup', child: Text('پشتیبان‌گیری و بازیابی')),
+            PopupMenuItem(value: 'company', child: Text('اطلاعات شرکت')),
+          ],
+        ),
+      ],
       ),
       body: switch (tab) {
         0 => DashboardScreen(

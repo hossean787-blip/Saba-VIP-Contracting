@@ -68,6 +68,17 @@ void main() {
         deductionsRial: 100000,
         status: 'APPROVED');
 
+    // Creation and balanced ledger posting must commit as one transaction;
+    // the ledger must already contain all three entries before any rebuild.
+    final immediateEntries = await store.db.query('journal_entries',
+        where: 'company_id=? AND status=?',
+        whereArgs: [companyId, 'POSTED']);
+    expect(immediateEntries.length, 3);
+    expect(
+      immediateEntries.map((row) => row['source_type']).toSet(),
+      {'EXPENSE', 'PAYMENT', 'STATEMENT'},
+    );
+
     final snapshot = await store.accountingSnapshot(companyId);
     expect(snapshot.accounts.length, greaterThanOrEqualTo(30));
     expect(snapshot.entries.length, 3);
