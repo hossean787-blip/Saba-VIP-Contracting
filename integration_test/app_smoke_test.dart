@@ -16,6 +16,7 @@ void main() {
       (tester) async {
     await app.main();
     await tester.pumpAndSettle(const Duration(milliseconds: 300));
+    expect(tester.takeException(), isNull, reason: 'compact RTL app bar must not overflow');
 
     // Brand-new emulator has an empty seed; test the real SQLite write path.
     expect(find.text('مشخصات رسمی شرکت'), findsOneWidget);
@@ -25,15 +26,19 @@ void main() {
     await tester.ensureVisible(saveCompany);
     await tester.tap(saveCompany);
     await tester.pumpAndSettle(const Duration(milliseconds: 300));
-    expect(find.byTooltip('اطلاعات شرکت'), findsOneWidget);
+    expect(find.byTooltip('منوی امکانات'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('درباره برنامه و حریم خصوصی'));
+    await tester.tap(find.byTooltip('منوی امکانات'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('درباره و حریم خصوصی'));
     await tester.pumpAndSettle();
     expect(find.text('درباره برنامه و حریم خصوصی'), findsOneWidget);
     await tester.pageBack();
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byTooltip('پشتیبان‌گیری و بازیابی'));
+    await tester.tap(find.byTooltip('منوی امکانات'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('پشتیبان‌گیری و بازیابی'));
     await tester.pumpAndSettle();
     expect(find.text('امنیت و پشتیبان‌گیری'), findsOneWidget);
     expect(find.text('ساخت نسخه پشتیبان'), findsOneWidget);
