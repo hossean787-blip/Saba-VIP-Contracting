@@ -16,6 +16,7 @@ import 'screens/backup_screen.dart';
 import 'security/device_auth_gate.dart';
 import 'screens/about_privacy_screen.dart';
 import 'screens/accounting_screen.dart';
+import 'screens/audit_history_screen.dart';
 import 'screens/finance_screen.dart';
 import 'screens/inventory_screen.dart';
 import 'screens/enterprise_center_screen.dart';
@@ -319,6 +320,14 @@ class _AppShellState extends State<AppShell> {
                             company: c,
                             contractId: contract)));
               }),
+          IconButton(
+              tooltip: 'تاریخچه تغییرات و حسابرسی',
+              icon: const Icon(Icons.history_rounded),
+              onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) => AuditHistoryScreen(
+                          store: widget.store, company: c)))),
           IconButton(
               tooltip: 'حسابداری، دفتر کل و تراز',
               icon: const Icon(Icons.account_balance_outlined),
