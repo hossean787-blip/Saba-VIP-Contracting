@@ -315,6 +315,7 @@ class _AppShellState extends State<AppShell> {
             ],
           ),
         ],
+      ),
       body: switch (tab) {
         0 => DashboardScreen(
             key: ValueKey('dashboard-$revision-$id'),
