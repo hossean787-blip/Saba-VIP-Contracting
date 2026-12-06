@@ -46,8 +46,8 @@ void main() {
       expect(rows.single['user_id'], isNull);
       expect(jsonDecode(rows.single['detail'] as String)['actor'],
           'حسابدار آزمون');
-      expect(
-        () => store.auditHistory(companyA, limit: 1001),
+      await expectLater(
+        store.auditHistory(companyA, limit: 1001),
         throwsArgumentError,
       );
     } finally {
