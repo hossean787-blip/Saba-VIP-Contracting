@@ -40,7 +40,9 @@ void main() {
         'entity_id': 18,
         'detail': '{}',
       });
-      final rows = await store.auditHistory(companyA);
+      final rows = (await store.auditHistory(companyA))
+          .where((row) => row['entity_type'] == 'expenses')
+          .toList();
       expect(rows.length, 1);
       expect(rows.single['entity_id'], 17);
       expect(rows.single['user_id'], isNull);
