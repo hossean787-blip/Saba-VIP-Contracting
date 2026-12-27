@@ -59,6 +59,25 @@ def patch_manifest(xml: str) -> str:
         root, encoding="unicode") + "\n"
 
 
+PROGUARD_RULES = """# SQLCipher native classes are loaded through JNI; keep them from shrinking.
+-keep class net.sqlcipher.** { *; }
+-keep class com.davidmartos96.sqflite_sqlcipher.** { *; }
+"""
+
+
+def patch_gradle(text: str) -> str:
+    if "proguard-rules.pro" in text:
+        return text
+    marker = 'signingConfig = signingConfigs.getByName("debug")'
+    if marker not in text:
+        raise ValueError("Unexpected build.gradle.kts release block")
+    return text.replace(
+        marker,
+        marker + '\n            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")',
+        1,
+    )
+
+
 def patch_activity(text: str) -> str:
     if "FlutterFragmentActivity" in text:
         return text
@@ -90,6 +109,7 @@ def harden(android: Path) -> None:
         raise ValueError("Expected exactly one Android MainActivity.kt")
     manifest_src = manifest.read_text(encoding="utf-8")
     activity_src = kotlin[0].read_text(encoding="utf-8")
+    gradle = android / "app/build.gradle.kts"
     styles = [
         app / "res/values/styles.xml",
         app / "res/values-night/styles.xml",
@@ -102,6 +122,9 @@ def harden(android: Path) -> None:
         **{path: patch_style(path.read_text(encoding="utf-8"))
            for path in styles},
     }
+    if gradle.is_file():
+        patched[gradle] = patch_gradle(gradle.read_text(encoding="utf-8"))
+        patched[android / "app/proguard-rules.pro"] = PROGUARD_RULES
     for path, content in patched.items():
         path.write_text(content, encoding="utf-8")
     xml_dir = app / "res/xml"

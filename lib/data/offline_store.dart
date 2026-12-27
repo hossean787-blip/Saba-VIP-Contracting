@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
+import 'package:sqflite_sqlcipher/sqflite.dart' as cipher;
 import '../reports/report_model.dart';
 import '../finance/finance_kind.dart';
 import '../finance/expense_catalog.dart';
@@ -29,6 +30,7 @@ import 'contracting_v16_migration.dart';
 import 'contracting_v17_migration.dart';
 import 'gl_posting.dart';
 import '../finance/payment_method.dart';
+import '../security/database_cipher.dart';
 
 class ContractDraft {
   const ContractDraft({
@@ -54,18 +56,22 @@ class ContractDraft {
 }
 
 class OfflineStore {
-  OfflineStore._(this.db, this.databasePath);
+  OfflineStore._(this.db, this.databasePath, {this.encryptionWarning});
   Database db;
   final String databasePath;
   bool _maintenance = false;
   static const databaseVersion = 17;
 
+  /// Set when the database could not be encrypted on this launch and the app
+  /// continued on the unencrypted file so existing data stays available.
+  final String? encryptionWarning;
+
   /// Test-only entry point that opens an existing SQLite file with the same
   /// validated migrations as production, without Android path_provider.
   @visibleForTesting
   static Future<OfflineStore> openAt(String path) async {
-    final database = await _openValidated(path);
-    return OfflineStore._(database, path);
+    final opened = await _openValidatedDetailed(path);
+    return OfflineStore._(opened.db, path, encryptionWarning: opened.warning);
   }
 
   static Future<OfflineStore> open() async {
@@ -79,8 +85,9 @@ class OfflineStore {
       // Never overwrite an existing user database on application upgrade.
       await File(dbPath).writeAsBytes(bytes, flush: true);
     }
-    final database = await _openValidated(dbPath);
-    return OfflineStore._(database, dbPath);
+    final opened = await _openValidatedDetailed(dbPath);
+    return OfflineStore._(opened.db, dbPath,
+        encryptionWarning: opened.warning);
   }
 
   /// Only called from the maintenance screen; no UI writes run concurrently.
@@ -101,9 +108,85 @@ class OfflineStore {
     }
   }
 
-  static Future<Database> _openValidated(String path) async {
-    final database = await openDatabase(
+  static Future<Database> _openRaw(
+    String path, {
+    String? password,
+    int? version,
+    OnDatabaseVersionChangeFn? onUpgrade,
+    OnDatabaseConfigureFn? onConfigure,
+    bool readOnly = false,
+    bool singleInstance = true,
+  }) {
+    if (password != null) {
+      return cipher.openDatabase(
+        path,
+        password: password,
+        version: version,
+        onUpgrade: onUpgrade,
+        onConfigure: onConfigure,
+        readOnly: readOnly,
+        singleInstance: singleInstance,
+      );
+    }
+    return openDatabase(
       path,
+      version: version,
+      onUpgrade: onUpgrade,
+      onConfigure: onConfigure,
+      readOnly: readOnly,
+      singleInstance: singleInstance,
+    );
+  }
+
+  /// Opens a restored or backup candidate for read-only validation. On mobile a
+  /// plaintext candidate (older backup or seed) is encrypted first, so the
+  /// validated file is exactly the file that will be installed.
+  static Future<Database> _openCandidate(String path) async {
+    final password = DatabaseCipher.isSupported
+        ? await DatabaseCipher.passphraseForOpen()
+        : null;
+    if (password != null && await DatabaseCipher.isPlaintextFile(path)) {
+      try {
+        await DatabaseCipher.encryptInPlace(path, password);
+      } catch (_) {
+        throw StateError(
+            'رمزگذاری پایگاه داده پشتیبان ممکن نشد؛ اطلاعات فعلی تغییر نکرد.');
+      }
+    }
+    return _openRaw(path,
+        password: password, readOnly: true, singleInstance: false);
+  }
+
+  static Future<Database> _openValidated(String path) async =>
+      (await _openValidatedDetailed(path)).db;
+
+  /// Opens and validates the live database. On mobile, a plaintext file is
+  /// converted to SQLCipher first. If that conversion fails, the untouched
+  /// plaintext file is opened instead and a clear warning is returned, so the
+  /// user keeps access to all data and the next launch retries the conversion.
+  static Future<({Database db, String? warning})> _openValidatedDetailed(
+      String path) async {
+    var password = DatabaseCipher.isSupported
+        ? await DatabaseCipher.passphraseForOpen()
+        : null;
+    String? warning;
+    if (password != null && await DatabaseCipher.isPlaintextFile(path)) {
+      // Existing plaintext database (seed or upgrade from an older version)
+      // is converted to SQLCipher before it is opened.
+      try {
+        await DatabaseCipher.encryptInPlace(path, password);
+      } catch (_) {
+        password = null;
+        warning =
+            'رمزگذاری پایگاه داده در این اجرا انجام نشد. داده‌های شما تغییر نکرده '
+            'و برنامه بدون رمزگذاری ادامه می‌دهد. این کار در اجرای بعدی دوباره '
+            'امتحان می‌شود. پیش از بستن برنامه از اطلاعات یک پشتیبان رمزگذاری‌شده '
+            'بگیرید.';
+      }
+    }
+    final database = await _openRaw(
+      path,
+      password: password,
       version: databaseVersion,
       onUpgrade: (db, oldVersion, newVersion) async {
         await upgradeExpenseDatabase(db, oldVersion, newVersion);
@@ -133,7 +216,7 @@ class OfflineStore {
       await database.close();
       rethrow;
     }
-    return database;
+    return (db: database, warning: warning);
   }
 
   static Future<void> _checkDatabase(Database candidate) async {
@@ -533,8 +616,7 @@ class OfflineStore {
     try {
       if (await pending.exists()) await pending.delete();
       await pending.writeAsBytes(sqlite, flush: true);
-      final candidate = await openDatabase(pending.path,
-          readOnly: true, singleInstance: false);
+      final candidate = await _openCandidate(pending.path);
       try {
         await _checkDatabase(candidate);
       } finally {
@@ -574,7 +656,8 @@ class OfflineStore {
     if (_maintenance) throw StateError('عملیات نگهداری در حال اجرا است.');
     if (sqlite.length < 100 ||
         sqlite.length > 256 * 1024 * 1024 ||
-        !String.fromCharCodes(sqlite.take(16)).startsWith('SQLite format 3')) {
+        (!DatabaseCipher.isSupported &&
+            !DatabaseCipher.looksLikePlaintextSqlite(sqlite))) {
       throw const FormatException('فایل دیتابیس معتبر نیست.');
     }
     _maintenance = true;
@@ -582,8 +665,7 @@ class OfflineStore {
     try {
       if (await candidateFile.exists()) await candidateFile.delete();
       await candidateFile.writeAsBytes(sqlite, flush: true);
-      final validation = await openDatabase(candidateFile.path,
-          readOnly: true, singleInstance: false);
+      final validation = await _openCandidate(candidateFile.path);
       try {
         await _checkDatabase(validation);
       } finally {

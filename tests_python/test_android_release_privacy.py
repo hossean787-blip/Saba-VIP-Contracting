@@ -20,6 +20,11 @@ STYLE = '''<resources>
 <style name="LaunchTheme" parent="@android:style/Theme.Light.NoTitleBar">
 <item name="android:windowBackground">@drawable/launch_background</item>
 </style></resources>'''
+GRADLE = '''buildTypes {
+    release {
+        signingConfig = signingConfigs.getByName("debug")
+    }
+}'''
 
 class AndroidReleasePrivacyTests(unittest.TestCase):
     def test_manifest_restricts_backups_and_plaintext(self):
@@ -54,6 +59,8 @@ class AndroidReleasePrivacyTests(unittest.TestCase):
                 folder = app / "res" / name
                 folder.mkdir(parents=True)
                 (folder / "styles.xml").write_text(STYLE)
+            gradle = android / "app/build.gradle.kts"
+            gradle.write_text(GRADLE)
             harden(android)
             harden(android)
             self.assertTrue((app / "res/xml/backup_rules.xml").is_file())
@@ -62,6 +69,11 @@ class AndroidReleasePrivacyTests(unittest.TestCase):
                           (app / "AndroidManifest.xml").read_text())
             self.assertIn("FlutterFragmentActivity",
                           (kotlin / "MainActivity.kt").read_text())
+            self.assertIn("proguard-rules.pro", gradle.read_text())
+            self.assertEqual(gradle.read_text().count("proguardFiles"), 1)
+            rules = (android / "app/proguard-rules.pro").read_text()
+            self.assertIn("net.sqlcipher", rules)
+            self.assertFalse((app / "proguard-rules.pro").exists())
 
     def test_refuses_unknown_activity(self):
         with self.assertRaises(ValueError):

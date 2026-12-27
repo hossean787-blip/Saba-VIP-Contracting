@@ -91,6 +91,25 @@ class _AppShellState extends State<AppShell> {
   void initState() {
     super.initState();
     _reloadContext();
+    final warning = widget.store.encryptionWarning;
+    if (warning != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        showDialog<void>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: const Text('رمزگذاری پایگاه داده انجام نشد'),
+            content: Text(warning),
+            actions: [
+              FilledButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: const Text('متوجه شدم'),
+              ),
+            ],
+          ),
+        );
+      });
+    }
   }
 
   Future<void> _reloadContext({bool afterRestore = false}) async {

@@ -27,11 +27,15 @@ public release. It is not legal advice.
   depend on the contract and on current laws.
 - The application does not provide a digital signature with legal validity.
 - Backups are the user's responsibility. The publisher is not liable for data
-  loss caused by device failure, user actions, loss of the backup password or
+  loss caused by device failure, user actions,   loss of the backup password or
   loss of a device. Keep encrypted backups outside the device.
-- The live database on the device is not encrypted at rest. The user must
-  protect the device with a screen lock, updates and physical control. The
-  optional in-app lock limits access through the app UI only.
+- On Android the database file is encrypted at rest with SQLCipher and its
+  per-install key is kept in the device secure storage. If the app data is
+  cleared or the key is lost, the database cannot be opened and data can only
+  be recovered from an encrypted backup. The app preferences file is not
+  encrypted by SQLCipher. The user must still protect the device with a screen
+  lock, updates and physical control. The optional in-app lock limits access
+  through the app UI only.
 - Reverse engineering or unauthorized redistribution is prohibited.
 - The publisher may update the application and these terms. Continued use
   after an update means acceptance of the updated terms.
