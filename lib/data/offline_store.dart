@@ -1683,6 +1683,27 @@ class OfflineStore {
     });
   }
 
+  /// Read-only audit history. Actor names are taken only from persisted
+  /// authenticated user links or the explicit actor captured in the event.
+  Future<List<Map<String, Object?>>> auditHistory(
+    int companyId, {
+    int limit = 250,
+  }) async {
+    if (limit < 1 || limit > 1000) {
+      throw ArgumentError.value(limit, 'limit', 'باید بین ۱ تا ۱۰۰۰ باشد.');
+    }
+    return db.rawQuery('''
+      SELECT a.id, a.company_id, a.user_id, a.action, a.entity_type,
+        a.entity_id, a.detail, a.created_at, u.display_name AS user_display_name,
+        u.username AS username
+      FROM audit_log a
+      LEFT JOIN company_users u ON u.id=a.user_id
+      WHERE a.company_id=?
+      ORDER BY a.id DESC
+      LIMIT ?
+    ''', [companyId, limit]);
+  }
+
   Future<List<Map<String, Object?>>> records(
       int contractId, String kind) async {
     const allowed = {
