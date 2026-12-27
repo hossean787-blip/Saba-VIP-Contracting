@@ -50,7 +50,7 @@ void main() {
 
   test('end-to-end financial events post traceable balanced entries', () async {
     final version = await store.db.rawQuery('PRAGMA user_version');
-    expect(version.first['user_version'], 17);
+    expect(version.first['user_version'], 19);
 
     // Recognised expense with a partial payment.
     await store.addExpenseWithPayment(

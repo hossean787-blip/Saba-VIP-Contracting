@@ -1,6 +1,4 @@
-import 'dart:convert';
-
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sqflite/sqflite.dart';
 
 class SalesInvoice {
   const SalesInvoice({
@@ -94,56 +92,98 @@ class FixedAsset {
       );
 }
 
+/// Stores sales invoices, payroll records and fixed assets in the encrypted
+/// application database (v18); v17 kept them as plaintext JSON preferences.
 class CommercialModuleStore {
-  static const _invoiceKey = 'commercial_invoices';
-  static const _payrollKey = 'commercial_payroll';
-  static const _assetKey = 'commercial_assets';
+  CommercialModuleStore(this.db);
+
+  final Database db;
 
   Future<List<SalesInvoice>> loadInvoices() async {
-    final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString(_invoiceKey);
-    if (raw == null || raw.isEmpty) return <SalesInvoice>[];
-    final list = jsonDecode(raw) as List<dynamic>;
-    return list
-        .map((e) => SalesInvoice.fromJson(e as Map<String, dynamic>))
+    final rows = await db.query('commercial_invoices', orderBy: 'id ASC');
+    return rows
+        .map((r) => SalesInvoice(
+              id: r['id'] as int,
+              customer: r['customer'] as String,
+              amountRial: r['amount_rial'] as int,
+              date: r['date'] as String,
+              paid: (r['paid'] as int) == 1,
+            ))
         .toList();
   }
 
   Future<void> saveInvoices(List<SalesInvoice> items) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(
-        _invoiceKey, jsonEncode(items.map((e) => e.toJson()).toList()));
+    await db.transaction((txn) async {
+      await txn.delete('commercial_invoices');
+      final batch = txn.batch();
+      for (final item in items) {
+        batch.insert('commercial_invoices', <String, Object?>{
+          'id': item.id,
+          'customer': item.customer,
+          'amount_rial': item.amountRial,
+          'date': item.date,
+          'paid': item.paid ? 1 : 0,
+        });
+      }
+      await batch.commit(noResult: true);
+    });
   }
 
   Future<List<PayrollRecord>> loadPayroll() async {
-    final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString(_payrollKey);
-    if (raw == null || raw.isEmpty) return <PayrollRecord>[];
-    final list = jsonDecode(raw) as List<dynamic>;
-    return list
-        .map((e) => PayrollRecord.fromJson(e as Map<String, dynamic>))
+    final rows = await db.query('commercial_payroll', orderBy: 'id ASC');
+    return rows
+        .map((r) => PayrollRecord(
+              id: r['id'] as int,
+              employee: r['employee'] as String,
+              amountRial: r['amount_rial'] as int,
+              month: r['month'] as String,
+              paid: (r['paid'] as int) == 1,
+            ))
         .toList();
   }
 
   Future<void> savePayroll(List<PayrollRecord> items) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(
-        _payrollKey, jsonEncode(items.map((e) => e.toJson()).toList()));
+    await db.transaction((txn) async {
+      await txn.delete('commercial_payroll');
+      final batch = txn.batch();
+      for (final item in items) {
+        batch.insert('commercial_payroll', <String, Object?>{
+          'id': item.id,
+          'employee': item.employee,
+          'amount_rial': item.amountRial,
+          'month': item.month,
+          'paid': item.paid ? 1 : 0,
+        });
+      }
+      await batch.commit(noResult: true);
+    });
   }
 
   Future<List<FixedAsset>> loadAssets() async {
-    final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString(_assetKey);
-    if (raw == null || raw.isEmpty) return <FixedAsset>[];
-    final list = jsonDecode(raw) as List<dynamic>;
-    return list
-        .map((e) => FixedAsset.fromJson(e as Map<String, dynamic>))
+    final rows = await db.query('commercial_assets', orderBy: 'id ASC');
+    return rows
+        .map((r) => FixedAsset(
+              id: r['id'] as int,
+              name: r['name'] as String,
+              costRial: r['cost_rial'] as int,
+              acquiredDate: r['acquired_date'] as String,
+            ))
         .toList();
   }
 
   Future<void> saveAssets(List<FixedAsset> items) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(
-        _assetKey, jsonEncode(items.map((e) => e.toJson()).toList()));
+    await db.transaction((txn) async {
+      await txn.delete('commercial_assets');
+      final batch = txn.batch();
+      for (final item in items) {
+        batch.insert('commercial_assets', <String, Object?>{
+          'id': item.id,
+          'name': item.name,
+          'cost_rial': item.costRial,
+          'acquired_date': item.acquiredDate,
+        });
+      }
+      await batch.commit(noResult: true);
+    });
   }
 }

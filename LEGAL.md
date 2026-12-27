@@ -13,7 +13,7 @@ public release. It is not legal advice.
 
 ## Product
 - App name: Soora VIP Contracting (پیمانکاری سورا)
-- Version of this notice: 2.5.0 (database version 17)
+- Version of this notice: 2.6.0 (database version 19)
 
 ## Terms of Use
 - The application is provided for construction-contract management: contracts,

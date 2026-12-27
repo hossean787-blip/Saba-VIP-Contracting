@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:sqflite_sqlcipher/sqflite.dart' as cipher;
 import '../reports/report_model.dart';
@@ -28,6 +29,8 @@ import 'portal_field_migration.dart';
 import 'contracting_v15_migration.dart';
 import 'contracting_v16_migration.dart';
 import 'contracting_v17_migration.dart';
+import 'module_records_migration.dart';
+import 'operator_setting_migration.dart';
 import 'gl_posting.dart';
 import '../finance/payment_method.dart';
 import '../security/database_cipher.dart';
@@ -60,7 +63,18 @@ class OfflineStore {
   Database db;
   final String databasePath;
   bool _maintenance = false;
-  static const databaseVersion = 17;
+  static const databaseVersion = 19;
+
+  /// Key in `app_settings` holding the real operator name for audit trails.
+  static const operatorNameKey = 'operator_name';
+
+  /// v17 keys in shared_preferences whose records moved into SQLite in v18.
+  static const legacyModulePreferenceKeys = <String>[
+    'commercial_invoices',
+    'commercial_payroll',
+    'commercial_assets',
+    'hse_incidents_v1',
+  ];
 
   /// Set when the database could not be encrypted on this launch and the app
   /// continued on the unencrypted file so existing data stays available.
@@ -71,6 +85,7 @@ class OfflineStore {
   @visibleForTesting
   static Future<OfflineStore> openAt(String path) async {
     final opened = await _openValidatedDetailed(path);
+    await _migrateLegacyModuleRecords(opened.db);
     return OfflineStore._(opened.db, path, encryptionWarning: opened.warning);
   }
 
@@ -86,8 +101,127 @@ class OfflineStore {
       await File(dbPath).writeAsBytes(bytes, flush: true);
     }
     final opened = await _openValidatedDetailed(dbPath);
+    await _migrateLegacyModuleRecords(opened.db);
     return OfflineStore._(opened.db, dbPath,
         encryptionWarning: opened.warning);
+  }
+
+  /// Copies sales/payroll/asset/HSE records that v17 kept as plaintext JSON in
+  /// shared_preferences into the encrypted database, then removes the plaintext
+  /// copy. Runs in one transaction: on any error nothing is changed or removed
+  /// and the next launch tries again; startup is never blocked.
+  static Future<void> _migrateLegacyModuleRecords(Database database) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final present =
+          legacyModulePreferenceKeys.where(prefs.containsKey).toList();
+      if (present.isEmpty) return;
+      await database.transaction((txn) async {
+        for (final key in present) {
+          final raw = prefs.getString(key);
+          if (raw == null || raw.trim().isEmpty) continue;
+          final list = jsonDecode(raw) as List<dynamic>;
+          switch (key) {
+            case 'commercial_invoices':
+              for (final entry in list) {
+                final m = entry as Map<String, dynamic>;
+                await txn.insert(
+                    'commercial_invoices',
+                    <String, Object?>{
+                      'id': m['id'] as int,
+                      'customer': (m['customer'] ?? '').toString(),
+                      'amount_rial': m['amount_rial'] as int,
+                      'date': (m['date'] ?? '').toString(),
+                      'paid': (m['paid'] == true) ? 1 : 0,
+                    },
+                    conflictAlgorithm: ConflictAlgorithm.ignore);
+              }
+            case 'commercial_payroll':
+              for (final entry in list) {
+                final m = entry as Map<String, dynamic>;
+                await txn.insert(
+                    'commercial_payroll',
+                    <String, Object?>{
+                      'id': m['id'] as int,
+                      'employee': (m['employee'] ?? '').toString(),
+                      'amount_rial': m['amount_rial'] as int,
+                      'month': (m['month'] ?? '').toString(),
+                      'paid': (m['paid'] == true) ? 1 : 0,
+                    },
+                    conflictAlgorithm: ConflictAlgorithm.ignore);
+              }
+            case 'commercial_assets':
+              for (final entry in list) {
+                final m = entry as Map<String, dynamic>;
+                await txn.insert(
+                    'commercial_assets',
+                    <String, Object?>{
+                      'id': m['id'] as int,
+                      'name': (m['name'] ?? '').toString(),
+                      'cost_rial': m['cost_rial'] as int,
+                      'acquired_date': (m['acquired_date'] ?? '').toString(),
+                    },
+                    conflictAlgorithm: ConflictAlgorithm.ignore);
+              }
+            case 'hse_incidents_v1':
+              for (final entry in list) {
+                final m = entry as Map<String, dynamic>;
+                await txn.insert(
+                    'commercial_hse_incidents',
+                    <String, Object?>{
+                      'id': m['id'] as int,
+                      'date': (m['date'] ?? '').toString(),
+                      'type': (m['type'] ?? 'INCIDENT').toString(),
+                      'severity': (m['severity'] ?? 'MEDIUM').toString(),
+                      'description': (m['description'] ?? '').toString(),
+                      'location': (m['location'] ?? '').toString(),
+                    },
+                    conflictAlgorithm: ConflictAlgorithm.ignore);
+              }
+          }
+        }
+      });
+      // Only after the encrypted database holds every record, drop plaintext.
+      for (final key in present) {
+        await prefs.remove(key);
+      }
+    } catch (_) {
+      // Existing preference data stays untouched for the next attempt.
+    }
+  }
+
+  /// Name of the person using this install, stored in the encrypted database.
+  Future<String?> operatorName() async {
+    final rows = await db.query('app_settings',
+        columns: ['value'],
+        where: 'key = ?',
+        whereArgs: const [operatorNameKey],
+        limit: 1);
+    if (rows.isEmpty) return null;
+    final value = (rows.first['value'] as String? ?? '').trim();
+    return value.isEmpty ? null : value;
+  }
+
+  /// Saves the operator name; an empty value clears it.
+  Future<void> setOperatorName(String name) async {
+    final value = name.trim();
+    if (value.length > 120) {
+      throw ArgumentError('نام کاربر نباید بیشتر از ۱۲۰ نویسه باشد.');
+    }
+    if (value.isEmpty) {
+      await db.delete('app_settings',
+          where: 'key = ?', whereArgs: const [operatorNameKey]);
+      return;
+    }
+    await db.insert(
+      'app_settings',
+      <String, Object?>{
+        'key': operatorNameKey,
+        'value': value,
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+      },
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
   }
 
   /// Only called from the maintenance screen; no UI writes run concurrently.
@@ -207,6 +341,8 @@ class OfflineStore {
         await upgradeContractingV15Database(db, oldVersion, newVersion);
         await upgradeContractingV16Database(db, oldVersion, newVersion);
         await upgradeContractingV17Database(db, oldVersion, newVersion);
+        await upgradeModuleRecordsDatabase(db, oldVersion, newVersion);
+        await upgradeOperatorSettingDatabase(db, oldVersion, newVersion);
       },
       onConfigure: (d) async => d.execute('PRAGMA foreign_keys=ON'),
     );
@@ -601,6 +737,19 @@ class OfflineStore {
           .contains('idx_journal_entries_one_reversal')) {
         throw StateError('ایندکس یکتای سند معکوس در پایگاه داده موجود نیست.');
       }
+    }
+    if (actual >= 18) {
+      if (!tables.containsAll({
+        'commercial_invoices',
+        'commercial_payroll',
+        'commercial_assets',
+        'commercial_hse_incidents',
+      })) {
+        throw StateError('ساختار رکوردهای فروش، حقوق، دارایی و HSE ناقص است.');
+      }
+    }
+    if (actual >= 19 && !tables.contains('app_settings')) {
+      throw StateError('جدول تنظیمات امن پایگاه داده موجود نیست.');
     }
   }
 
@@ -1015,9 +1164,22 @@ class OfflineStore {
     List<int> reversalEntryIds = const [],
     int? newEntryId,
   }) async {
+    var effectiveActor = (actor ?? '').trim();
+    if (effectiveActor.isEmpty) {
+      // Use the real operator name stored in the encrypted database so the
+      // audit trail names the person, not a generic «سیستم» entry.
+      final rows = await txn.query('app_settings',
+          columns: ['value'],
+          where: 'key = ?',
+          whereArgs: const [operatorNameKey],
+          limit: 1);
+      if (rows.isNotEmpty) {
+        effectiveActor = (rows.first['value'] as String? ?? '').trim();
+      }
+    }
     final detail = jsonEncode({
       'reason': reason.trim(),
-      'actor': (actor ?? '').trim().isEmpty ? 'سیستم' : actor!.trim(),
+      'actor': effectiveActor.isEmpty ? 'سیستم' : effectiveActor,
       'before': before,
       'after': after,
       if (requestKey != null && requestKey.trim().isNotEmpty)

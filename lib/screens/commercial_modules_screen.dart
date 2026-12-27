@@ -2,12 +2,14 @@ import 'package:flutter/material.dart';
 
 import '../core/format.dart';
 import '../core/theme.dart';
+import '../data/offline_store.dart';
 import '../modules/commercial_modules.dart';
 import '../modules/hse_store.dart';
 import '../widgets/ui.dart';
 
 class CommercialModulesScreen extends StatefulWidget {
-  const CommercialModulesScreen({super.key});
+  const CommercialModulesScreen({super.key, required this.store});
+  final OfflineStore store;
 
   @override
   State<CommercialModulesScreen> createState() =>
@@ -15,8 +17,8 @@ class CommercialModulesScreen extends StatefulWidget {
 }
 
 class _CommercialModulesScreenState extends State<CommercialModulesScreen> {
-  final _store = CommercialModuleStore();
-  final _hseStore = HseStore();
+  late final _store = CommercialModuleStore(widget.store.db);
+  late final _hseStore = HseStore(widget.store.db);
   List<SalesInvoice> _invoices = <SalesInvoice>[];
   List<PayrollRecord> _payroll = <PayrollRecord>[];
   List<FixedAsset> _assets = <FixedAsset>[];

@@ -318,7 +318,8 @@ class _AppShellState extends State<AppShell> {
               onPressed: () => Navigator.push(
                   context,
                   MaterialPageRoute(
-                      builder: (_) => const CommercialModulesScreen()))),
+                      builder: (_) =>
+                          CommercialModulesScreen(store: widget.store)))),
           IconButton(
               tooltip: 'انبار، موجودی و خرید',
               icon: const Icon(Icons.inventory_2_outlined),
@@ -350,7 +351,8 @@ class _AppShellState extends State<AppShell> {
             tooltip: 'درباره برنامه و حریم خصوصی',
             icon: const Icon(Icons.info_outline_rounded),
             onPressed: () => Navigator.push(context,
-                MaterialPageRoute(builder: (_) => const AboutPrivacyScreen())),
+                MaterialPageRoute(
+                    builder: (_) => AboutPrivacyScreen(store: widget.store))),
           ),
           IconButton(
               tooltip: 'پشتیبان‌گیری و بازیابی',
