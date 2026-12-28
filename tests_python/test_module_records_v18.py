@@ -75,7 +75,7 @@ class ModuleRecordsV18Tests(unittest.TestCase):
 
     def test_database_version_and_hooks_registered(self):
         store = (ROOT / 'lib/data/offline_store.dart').read_text(encoding='utf-8')
-        self.assertIn('databaseVersion = 19', store)
+        self.assertIn('databaseVersion = 20', store)
         self.assertIn('upgradeModuleRecordsDatabase(db, oldVersion, newVersion)',
                       store)
         self.assertIn('commercial_hse_incidents', store)

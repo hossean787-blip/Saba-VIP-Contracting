@@ -52,7 +52,7 @@ void main() {
   test('schema is v19 and operator name is stored in encrypted SQLite',
       () async {
     final version = await store.db.rawQuery('PRAGMA user_version');
-    expect(version.first['user_version'], 19);
+    expect(version.first['user_version'], 20);
     expect(await store.operatorName(), isNull);
     await store.setOperatorName('  مریم رضایی  ');
     expect(await store.operatorName(), 'مریم رضایی');

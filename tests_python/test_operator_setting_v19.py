@@ -49,7 +49,7 @@ class OperatorSettingV19Tests(unittest.TestCase):
 
     def test_audit_and_version_wired(self):
         store = (ROOT / 'lib/data/offline_store.dart').read_text(encoding='utf-8')
-        self.assertIn('databaseVersion = 19', store)
+        self.assertIn('databaseVersion = 20', store)
         self.assertIn('upgradeOperatorSettingDatabase(db, oldVersion, newVersion)',
                       store)
         self.assertIn("operatorNameKey = 'operator_name'", store)

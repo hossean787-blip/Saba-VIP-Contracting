@@ -28,11 +28,23 @@ void main() {
     companyId = await store.saveCompany(name: 'شرکت آزمون پرتال');
     contractA = await store.saveContract(
       companyId,
-      ContractDraft(number: 'C-A', title: 'پروژه A', employer: 'کارفرما', contractor: 'شرکت آزمون پرتال', startDate: '2026-11-01', amountRial: 50000000),
+      ContractDraft(
+          number: 'C-A',
+          title: 'پروژه A',
+          employer: 'کارفرما',
+          contractor: 'شرکت آزمون پرتال',
+          startDate: '2026-11-01',
+          amountRial: 50000000),
     );
     contractB = await store.saveContract(
       companyId,
-      ContractDraft(number: 'C-B', title: 'پروژه B', employer: 'کارفرما', contractor: 'شرکت آزمون پرتال', startDate: '2026-11-01', amountRial: 60000000),
+      ContractDraft(
+          number: 'C-B',
+          title: 'پروژه B',
+          employer: 'کارفرما',
+          contractor: 'شرکت آزمون پرتال',
+          startDate: '2026-11-01',
+          amountRial: 60000000),
     );
   });
 
@@ -41,7 +53,8 @@ void main() {
     await temp.delete(recursive: true);
   });
 
-  test('scenario 7: portal user sees only granted contracts and data', () async {
+  test('scenario 7: portal user sees only granted contracts and data',
+      () async {
     final userId = await store.createPortalUser(
       companyId: companyId,
       username: 'client_a',
@@ -109,7 +122,8 @@ void main() {
 
     final notifications = await store.portalNotifications(userId);
     expect(notifications, isNotEmpty);
-    await store.markPortalNotificationRead(userId, notifications.first['id'] as int);
+    await store.markPortalNotificationRead(
+        userId, notifications.first['id'] as int);
 
     final token = await store.loginPortalUser('client_a', 'StrongPass123');
     expect(await store.portalUserIdForToken(token), userId);
@@ -209,18 +223,21 @@ void main() {
       decisions: 'ادامه بتن‌ریزی',
     );
 
-    expect((await store.pendingFieldSync(companyId)).length, greaterThanOrEqualTo(2));
-    expect(await store.syncFieldData(companyId), greaterThanOrEqualTo(2));
-    expect(await store.syncFieldData(companyId), 0);
+    // Queued operations stay pending until a real server confirms them.
+    expect((await store.pendingFieldSync(companyId)).length,
+        greaterThanOrEqualTo(2));
+    expect((await store.pendingFieldSync(companyId)).length,
+        greaterThanOrEqualTo(2));
 
     final reports = await store.fieldReports(companyId, contractA);
-    expect(reports.single['sync_status'], 'SYNCED');
+    expect(reports.single['sync_status'], 'PENDING');
     final materials = await store.db.query('field_material_requests',
         where: 'company_id=?', whereArgs: [companyId]);
-    expect(materials.single['sync_status'], 'SYNCED');
+    expect(materials.single['sync_status'], 'PENDING');
   });
 
-  test('scenario 7 access control blocks cross-contract portal access', () async {
+  test('scenario 7 access control blocks cross-contract portal access',
+      () async {
     final userId = await store.createPortalUser(
       username: 'viewer',
       password: 'StrongPass123',
@@ -228,11 +245,13 @@ void main() {
     );
     await store.grantPortalContract(userId, contractA, permission: 'VIEW');
     await expectLater(
-      store.addPortalRequest(userId, contractB, type: 'OTHER', title: 'غیرمجاز'),
+      store.addPortalRequest(userId, contractB,
+          type: 'OTHER', title: 'غیرمجاز'),
       throwsA(isA<StateError>()),
     );
     await expectLater(
-      store.addPortalMessage(userId, contractB, senderRole: 'PORTAL', body: 'غیرمجاز'),
+      store.addPortalMessage(userId, contractB,
+          senderRole: 'PORTAL', body: 'غیرمجاز'),
       throwsA(isA<StateError>()),
     );
   });

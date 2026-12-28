@@ -18,7 +18,8 @@ void main() {
     final dir = await Directory.systemTemp.createTemp('module_records_v18');
     addTearDown(() => dir.delete(recursive: true));
     final path = '${dir.path}/saba_contracting_v1.sqlite';
-    File(path).writeAsBytesSync(File('assets/db/seed.sqlite').readAsBytesSync());
+    File(path)
+        .writeAsBytesSync(File('assets/db/seed.sqlite').readAsBytesSync());
     return OfflineStore.openAt(path);
   }
 
@@ -65,13 +66,14 @@ void main() {
     final dir = await Directory.systemTemp.createTemp('module_legacy');
     addTearDown(() => dir.delete(recursive: true));
     final path = '${dir.path}/saba_contracting_v1.sqlite';
-    File(path).writeAsBytesSync(File('assets/db/seed.sqlite').readAsBytesSync());
+    File(path)
+        .writeAsBytesSync(File('assets/db/seed.sqlite').readAsBytesSync());
 
     final store = await OfflineStore.openAt(path);
     addTearDown(() => store.db.close());
 
     expect((await store.db.rawQuery('PRAGMA user_version')).first.values.first,
-        19);
+        20);
 
     final invoices = await CommercialModuleStore(store.db).loadInvoices();
     expect(invoices.single.customer, 'مشتری آزمون');
@@ -94,7 +96,8 @@ void main() {
     }
   });
 
-  test('broken legacy JSON leaves prefs and database untouched and does not block',
+  test(
+      'broken legacy JSON leaves prefs and database untouched and does not block',
       () async {
     SharedPreferences.setMockInitialValues(<String, Object>{
       'commercial_invoices': '{not valid json',
@@ -102,7 +105,8 @@ void main() {
     final dir = await Directory.systemTemp.createTemp('module_legacy_bad');
     addTearDown(() => dir.delete(recursive: true));
     final path = '${dir.path}/saba_contracting_v1.sqlite';
-    File(path).writeAsBytesSync(File('assets/db/seed.sqlite').readAsBytesSync());
+    File(path)
+        .writeAsBytesSync(File('assets/db/seed.sqlite').readAsBytesSync());
 
     final store = await OfflineStore.openAt(path);
     addTearDown(() => store.db.close());
@@ -131,8 +135,7 @@ void main() {
       severity: 'LOW',
       description: 'شرح',
     ));
-    final invoices =
-        await CommercialModuleStore(store.db).loadInvoices();
+    final invoices = await CommercialModuleStore(store.db).loadInvoices();
     expect(invoices.length, 2);
     expect(invoices.first.paid, isTrue);
     expect(invoices.last.amountRial, 2000);

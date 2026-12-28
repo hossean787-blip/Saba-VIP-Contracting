@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:crypto/crypto.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
@@ -26,6 +27,7 @@ class _BackupScreenState extends State<BackupScreen> {
   bool deviceLock = false;
   bool rollbackAvailable = false;
   bool securityBusy = false;
+  List<Map<String, dynamic>> history = const [];
   static const _codec = BackupCodec();
 
   @override
@@ -38,10 +40,12 @@ class _BackupScreenState extends State<BackupScreen> {
     try {
       final lock = await DeviceAuthSettings.isEnabled();
       final backup = await widget.store.hasEmergencyRollback();
+      final entries = await widget.store.backupHistory();
       if (mounted)
         setState(() {
           deviceLock = lock;
           rollbackAvailable = backup;
+          history = entries;
         });
     } catch (_) {
       if (mounted)
@@ -136,6 +140,14 @@ class _BackupScreenState extends State<BackupScreen> {
           'SabaVIP_${DateTime.now().toUtc().toIso8601String().replaceAll(':', '-')}.svb';
       final output = File(p.join(temp.path, name));
       await output.writeAsBytes(encrypted, flush: true);
+      final digest = sha256.convert(encrypted).toString();
+      await widget.store.recordBackup(
+        fileName: name,
+        bytes: encrypted.length,
+        sha256: digest,
+      );
+      final entries = await widget.store.backupHistory();
+      if (mounted) setState(() => history = entries);
       if (!mounted) return;
       await Share.shareXFiles(
           [XFile(output.path, mimeType: 'application/octet-stream')],
@@ -226,7 +238,10 @@ class _BackupScreenState extends State<BackupScreen> {
                 ],
               ));
       if (confirmed != true) return;
+      final digest = sha256.convert(bytes).toString();
+      final backupName = selected.name;
       await widget.store.restoreDatabase(clearSqlite);
+      await widget.store.recordRestore(fileName: backupName, sha256: digest);
       if (mounted) Navigator.pop(context, true);
     } catch (error) {
       if (mounted)
@@ -274,6 +289,52 @@ class _BackupScreenState extends State<BackupScreen> {
                   'تا تنظیم دوباره قفل دستگاه ممکن نباشد.',
                   style: TextStyle(color: muted, fontSize: 12)),
             )),
+            const SizedBox(height: 20),
+            const SectionHeading('آخرین وضعیت پشتیبان'),
+            const SizedBox(height: 8),
+            VipCard(
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                  if (history.isEmpty)
+                    const Text(
+                        'هنوز پشتیبان یا بازیابی ثبت نشده است. پس از ساخت اولین فایل، زمان، حجم، نسخه ساختار دیتابیس و اثر انگشت آن اینجا نمایش داده می‌شود.',
+                        style: TextStyle(color: muted, height: 1.6))
+                  else ...[
+                    Text(
+                        history.first['type'] == 'RESTORE'
+                            ? 'آخرین عملیات: بازیابی موفق'
+                            : 'آخرین عملیات: ساخت نسخه پشتیبان',
+                        style: const TextStyle(
+                            fontWeight: FontWeight.w800, fontSize: 15)),
+                    const SizedBox(height: 6),
+                    Text('زمان (UTC): ${history.first['at']}',
+                        style: const TextStyle(color: muted, fontSize: 12)),
+                    if (history.first['bytes'] != null)
+                      Text('حجم فایل: ${history.first['bytes']} بایت',
+                          style: const TextStyle(color: muted, fontSize: 12)),
+                    Text(
+                        'نسخه ساختار دیتابیس: ${history.first['schema_version'] ?? '-'}',
+                        style: const TextStyle(color: muted, fontSize: 12)),
+                    Text(
+                        'اثر انگشت SHA-256: ${(history.first['sha256'] ?? '').toString().length > 12 ? (history.first['sha256'] as String).substring(0, 12) : history.first['sha256']}',
+                        style: const TextStyle(color: muted, fontSize: 12)),
+                    if (history.length > 1) ...[
+                      const SizedBox(height: 10),
+                      const Text('سابقه پشتیبان‌گیری و بازیابی:',
+                          style: TextStyle(fontWeight: FontWeight.w700)),
+                      const SizedBox(height: 4),
+                      for (final entry in history.take(5))
+                        Text(
+                            '${entry['type'] == 'RESTORE' ? 'بازیابی' : 'پشتیبان'} — ${entry['at']} — ${entry['file'] ?? ''}',
+                            style: const TextStyle(color: muted, fontSize: 11)),
+                    ],
+                  ],
+                ])),
+            const SizedBox(height: 8),
+            const Text(
+                'پیوست‌ها و عکس‌های کارگاهی داخل همین پایگاه داده نگهداری می‌شوند و همراه با آن در فایل پشتیبان رمزگذاری‌شده قرار می‌گیرند.',
+                style: TextStyle(color: muted, fontSize: 12)),
             const SizedBox(height: 20),
             const SectionHeading('ساخت نسخه پشتیبان'),
             const SizedBox(height: 10),

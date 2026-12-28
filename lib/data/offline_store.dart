@@ -31,6 +31,7 @@ import 'contracting_v16_migration.dart';
 import 'contracting_v17_migration.dart';
 import 'module_records_migration.dart';
 import 'operator_setting_migration.dart';
+import 'backup_history_migration.dart';
 import 'gl_posting.dart';
 import '../finance/payment_method.dart';
 import '../security/database_cipher.dart';
@@ -63,7 +64,7 @@ class OfflineStore {
   Database db;
   final String databasePath;
   bool _maintenance = false;
-  static const databaseVersion = 19;
+  static const databaseVersion = 20;
 
   /// Key in `app_settings` holding the real operator name for audit trails.
   static const operatorNameKey = 'operator_name';
@@ -102,8 +103,7 @@ class OfflineStore {
     }
     final opened = await _openValidatedDetailed(dbPath);
     await _migrateLegacyModuleRecords(opened.db);
-    return OfflineStore._(opened.db, dbPath,
-        encryptionWarning: opened.warning);
+    return OfflineStore._(opened.db, dbPath, encryptionWarning: opened.warning);
   }
 
   /// Copies sales/payroll/asset/HSE records that v17 kept as plaintext JSON in
@@ -222,6 +222,85 @@ class OfflineStore {
       },
       conflictAlgorithm: ConflictAlgorithm.replace,
     );
+  }
+
+  /// Durable backup/restore events, newest first (table `backup_history`).
+  static const maxBackupHistory = 30;
+
+  Future<List<Map<String, dynamic>>> backupHistory() async {
+    try {
+      final rows = await db.query('backup_history',
+          orderBy: 'id DESC', limit: maxBackupHistory);
+      return [
+        for (final row in rows)
+          <String, dynamic>{
+            'type': row['kind'],
+            'at': row['happened_at'],
+            'file': row['file_name'],
+            'bytes': row['byte_size'],
+            'sha256': row['sha256'],
+            'schema_version': row['schema_version'],
+            'rollback_kept': row['rollback_kept'] == 1,
+          },
+      ];
+    } catch (_) {
+      return <Map<String, dynamic>>[];
+    }
+  }
+
+  /// Records a backup file that was fully written and encrypted on this device.
+  Future<void> recordBackup({
+    required String fileName,
+    required int bytes,
+    required String sha256,
+  }) async {
+    await _addBackupEvent(
+      kind: 'BACKUP',
+      fileName: fileName,
+      bytes: bytes,
+      sha256: sha256,
+      rollbackKept: false,
+    );
+  }
+
+  /// Records a successful restore, including the pre-restore safety copy.
+  Future<void> recordRestore({
+    required String fileName,
+    required String sha256,
+    bool rollbackKept = true,
+  }) async {
+    await _addBackupEvent(
+      kind: 'RESTORE',
+      fileName: fileName,
+      bytes: null,
+      sha256: sha256,
+      rollbackKept: rollbackKept,
+    );
+  }
+
+  Future<void> _addBackupEvent({
+    required String kind,
+    required String fileName,
+    required int? bytes,
+    required String sha256,
+    required bool rollbackKept,
+  }) async {
+    await db.transaction((txn) async {
+      await txn.insert('backup_history', <String, Object?>{
+        'kind': kind,
+        'happened_at': DateTime.now().toUtc().toIso8601String(),
+        'file_name': fileName,
+        'byte_size': bytes,
+        'sha256': sha256,
+        'schema_version': databaseVersion,
+        'rollback_kept': rollbackKept ? 1 : 0,
+      });
+      await txn.rawDelete(
+        'DELETE FROM backup_history WHERE id NOT IN '
+        '(SELECT id FROM backup_history ORDER BY id DESC LIMIT ?)',
+        [maxBackupHistory],
+      );
+    });
   }
 
   /// Only called from the maintenance screen; no UI writes run concurrently.
@@ -343,6 +422,7 @@ class OfflineStore {
         await upgradeContractingV17Database(db, oldVersion, newVersion);
         await upgradeModuleRecordsDatabase(db, oldVersion, newVersion);
         await upgradeOperatorSettingDatabase(db, oldVersion, newVersion);
+        await upgradeBackupHistoryDatabase(db, oldVersion, newVersion);
       },
       onConfigure: (d) async => d.execute('PRAGMA foreign_keys=ON'),
     );
@@ -750,6 +830,9 @@ class OfflineStore {
     }
     if (actual >= 19 && !tables.contains('app_settings')) {
       throw StateError('جدول تنظیمات امن پایگاه داده موجود نیست.');
+    }
+    if (actual >= 20 && !tables.contains('backup_history')) {
+      throw StateError('جدول تاریخچه پشتیبان‌گیری در پایگاه داده موجود نیست.');
     }
   }
 

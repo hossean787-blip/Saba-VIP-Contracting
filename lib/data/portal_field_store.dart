@@ -668,39 +668,6 @@ extension PortalFieldStore on OfflineStore {
     ''');
   }
 
-  Future<int> syncFieldData(int companyId) async {
-    final rows = await db.query('field_sync_queue',
-        where: "status='PENDING'", orderBy: 'id ASC');
-    if (rows.isEmpty) return 0;
-    var synced = 0;
-    await db.transaction((txn) async {
-      for (final row in rows) {
-        final type = row['entity_type'].toString();
-        final entityId = row['entity_id'] as int;
-        if (type == 'field_report') {
-          await txn.update('field_reports', {'sync_status': 'SYNCED'},
-              where: 'id=?', whereArgs: [entityId]);
-        } else if (type == 'field_material_request') {
-          await txn.update('field_material_requests',
-              {'sync_status': 'SYNCED'},
-              where: 'id=?', whereArgs: [entityId]);
-        }
-        await txn.update(
-          'field_sync_queue',
-          {
-            'status': 'SYNCED',
-            'attempts': (row['attempts'] as int) + 1,
-            'synced_at': DateTime.now().toIso8601String(),
-          },
-          where: 'id=?',
-          whereArgs: [row['id']],
-        );
-        synced++;
-      }
-    });
-    return synced;
-  }
-
   Future<void> _queueFieldSync(
     String entityType,
     int entityId,
